@@ -33,20 +33,10 @@ export const inRoom=([x,y],room)=>x>=room.x&&x<room.x+room.w&&y>=room.y&&y<room.
 export const isClosed=(room,pieces)=>pieces.some(p=>inRoom(p.cells.at(-1),room));
 export const activePieces=(board,history)=>board.pieces.filter(p=>!history.includes(p.id));
 
-// An absence has a duration, measured in moves rather than seconds.
-export function traces(board,history) {
-  const duration=board.traceDepth||0;
-  if(!duration)return [];
-  const ids=history.slice(-duration);
-  const pause=ids.lastIndexOf(null);
-  return ids.slice(pause+1).filter(id=>Number.isInteger(id)).map(id=>board.pieces.find(p=>p.id===id)).filter(Boolean);
-}
-export function obstruction(board,piece,pieces,echoes=[]) {
+export function obstruction(board,piece,pieces) {
   const id=blocker(piece,pieces,board.n);
   if(id!==null)return {kind:'piece',id};
   const exit=ray(piece,board.n);
-  const echo=echoes.find(q=>exit.some(c=>q.cells.some(d=>key(...c)===key(...d))));
-  if(echo)return {kind:'trace',id:echo.id};
   for(const room of board.rooms||[]){
     // Those who inhabit a room may leave it. A trajectory from outside
     // cannot enter it while any resident (head inside) remains.
@@ -54,20 +44,16 @@ export function obstruction(board,piece,pieces,echoes=[]) {
   }
   return null;
 }
-export function available(board,history,ignoreTraces=false) {
-  const pieces=activePieces(board,history),echoes=ignoreTraces?[]:traces(board,history);
-  return pieces.filter(p=>obstruction(board,p,pieces,echoes)===null);
-}
-export function canDefer(board,history) {
-  return traces(board,history).length>0&&available(board,history).length===0&&available(board,history,true).length>0;
+export function available(board,history) {
+  const pieces=activePieces(board,history);
+  return pieces.filter(p=>obstruction(board,p,pieces)===null);
 }
 export function solve(board,initial=[]) {
   const history=initial.slice(),order=[];
   while(activePieces(board,history).length){
     const p=available(board,history)[0];
-    if(p){history.push(p.id);order.push(p.id);}
-    else if(canDefer(board,history)){history.push(null);order.push(null);}
-    else return null;
+    if(!p)return null;
+    history.push(p.id);order.push(p.id);
   }
   return order;
 }
@@ -82,7 +68,7 @@ function configForCount(target) {
   // One more arrow per round; the board grows only when the density requires it.
   return {n:Math.max(4,Math.ceil(Math.sqrt(target*3.15))),target,
     maxLength:Math.min(8,3+Math.floor((target-3)/7)),
-    traceDepth:target>=19?2:target>=5?1:0,
+    spacing:target>=19?2:target>=5?1:0,
     roomCount:target>=43?4:target>=28?3:target>=18?2:target>=8?1:0};
 }
 export function levelConfig(level) {
@@ -99,7 +85,7 @@ export function tutorial() {
 // Start with disjoint dominoes, choose a valid removal order and extend
 // their tails into unused cells. A later arrow may never occupy an earlier
 // exit ray. Thus the chosen order remains valid, including all bends.
-function buildBoard(n,target,maxLength,r,traceDepth=0) {
+function buildBoard(n,target,maxLength,r,spacing=0) {
   const pairs=[], k=(x,y)=>y*n+x;
   for(let y=0;y+1<n;y+=2)for(let x=0;x+1<n;x+=2){
     if(r()<.5)pairs.push([[x,y],[x+1,y]],[[x,y+1],[x+1,y+1]]);
@@ -115,7 +101,7 @@ function buildBoard(n,target,maxLength,r,traceDepth=0) {
   const left=pairs.slice(0,target), used=new Set(left.flat().map(c=>k(...c)));
   const remaining=new Set(used), earlier=new Map(), protectedRay=new Set(), pieces=[];
   const depths=new Map();
-  let recent=[],pauses=0;
+  let recent=[],gaps=0;
   while(left.length){
     let best=null,bestScore=-Infinity;
     for(let i=0;i<left.length;i++)for(const reversed of [false,true]){
@@ -124,14 +110,14 @@ function buildBoard(n,target,maxLength,r,traceDepth=0) {
       if(exit.some(cell=>remaining.has(cell)))continue;
       const blocks=new Set(exit.map(cell=>earlier.get(cell)).filter(Boolean));
       const depth=blocks.size?1+Math.max(...[...blocks].map(id=>depths.get(id))):0;
-      const delayed=recent.some(q=>exit.some(cell=>q.cells.some(c=>k(...c)===cell)));
-      const score=depth*4+blocks.size*2+exit.length*.12+r()*4-(delayed?1000:0);
-      if(score>bestScore){bestScore=score;best={i,p,exit,depth,delayed};}
+      const closeDependency=recent.some(q=>exit.some(cell=>q.cells.some(c=>k(...c)===cell)));
+      const score=depth*4+blocks.size*2+exit.length*.12+r()*4-(closeDependency?1000:0);
+      if(score>bestScore){bestScore=score;best={i,p,exit,depth,closeDependency};}
     }
     // The rightmost, then bottommost remaining cell always has an exit
     // along its domino, so at least one candidate must exist.
-    const {i,p,exit,depth,delayed}=best;
-    if(delayed){recent=[];pauses++;}
+    const {i,p,exit,depth,closeDependency}=best;
+    if(closeDependency){recent=[];gaps++;}
     left.splice(i,1);
     const forbidden=new Set(exit);
     const desired=2+Math.floor(r()*Math.max(1,maxLength-1));
@@ -148,9 +134,9 @@ function buildBoard(n,target,maxLength,r,traceDepth=0) {
     for(const c of p.cells){remaining.delete(k(...c));earlier.set(k(...c),p.id);}
     for(const cell of exit)protectedRay.add(cell);
     depths.set(p.id,depth);pieces.push(p);
-    recent=traceDepth?[...recent,p].slice(-traceDepth):[];
+    recent=spacing?[...recent,p].slice(-spacing):[];
   }
-  return {n,pieces,traceDepth,pauses};
+  return {n,pieces,gaps};
 }
 
 // Place small, non-overlapping rooms that add precedence constraints while
@@ -207,37 +193,36 @@ export function complexity(board) {
     links:depths.reduce((a,b)=>a+b,0)};
 }
 function finish(board) {
-  delete board.pauses;
+  delete board.gaps;
   board.pieces.sort((a,b)=>a.cells.at(-1)[1]-b.cells.at(-1)[1]||a.cells.at(-1)[0]-b.cells.at(-1)[0]);
   board.pieces.forEach((p,i)=>p.id=i+1);
   return board;
 }
 export function generate(seed,config) {
-  const {target,maxLength,traceDepth=0,roomCount=0}=config,r=random(seed);
+  const {target,maxLength,spacing=0,roomCount=0}=config,r=random(seed);
   const n=Math.max(config.n,Math.ceil(Math.sqrt(2*target+1)));
   let best=null,rank=-Infinity;
   for(let attempt=0;attempt<8;attempt++){
-    const board=buildBoard(n,target,maxLength,r,traceDepth);
+    const board=buildBoard(n,target,maxLength,r,spacing);
     board.rooms=makeRooms(board,roomCount,r);
     const c=complexity(board);
     const bends=board.pieces.reduce((sum,p)=>sum+p.cells.slice(2).filter((v,i)=>v[0]!==p.cells[i][0]&&v[1]!==p.cells[i][1]).length,0);
-    const score=traceDepth?board.rooms.length*100+c.blocked*4+c.depth*2+c.links/target+bends*.4-board.pauses*10:c.blocked*5+c.depth*3+c.links/target+bends*.4;
+    const score=spacing?board.rooms.length*100+c.blocked*4+c.depth*2+c.links/target+bends*.4-board.gaps*10:c.blocked*5+c.depth*3+c.links/target+bends*.4;
     if(score>rank){rank=score;best=board;}
   }
   return finish(best);
 }
 export function classic(level) {
-  if(level===1)return {...tutorial(),traceDepth:0,rooms:[]};
-  // The first two levels retain their familiar geometry. The third teaches
-  // the trace with one delayed exit and an independent move.
-  if(level===3)return {n:4,traceDepth:1,rooms:[],pieces:[
+  if(level===1)return {...tutorial(),rooms:[]};
+  // Preserve the first three boards and all saved piece IDs.
+  if(level===3)return {n:4,rooms:[],pieces:[
     {id:1,cells:[[0,1],[1,1]]},
     {id:2,cells:[[2,2],[2,1],[2,0]]},
     {id:3,cells:[[2,3],[3,3]]},
     {id:4,cells:[[0,2],[0,3]]},
     {id:5,cells:[[0,0],[1,0]]}
   ]};
-  return generate((level===2?'fuga-classic-v2-':'fuga-classic-v3-')+level,level===2?{...levelConfig(level),traceDepth:0,roomCount:0}:levelConfig(level));
+  return generate((level===2?'fuga-classic-v2-':'fuga-classic-v3-')+level,level===2?{...levelConfig(level),spacing:0,roomCount:0}:levelConfig(level));
 }
 export function variant(seed,difficulty,round=1) {
   const base=difficulty==='Fácil'?7:difficulty==='Difícil'?25:14;

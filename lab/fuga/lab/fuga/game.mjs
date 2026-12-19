@@ -1,4 +1,4 @@
-import {classic,variant,direction,obstruction,traces,activePieces,available,canDefer,inRoom,isClosed,DIRECTIONS,LEVEL_COUNT} from './engine.mjs?v=3';
+import {classic,variant,direction,obstruction,activePieces,available,inRoom,isClosed,DIRECTIONS,LEVEL_COUNT} from './engine.mjs?v=4';
 import {createSound} from './sound.mjs?v=3';
 const $=id=>document.getElementById(id);
 const root=$('fuga'), cells=$('cells'), art=$('art'), status=$('status'), list=$('piece-list');
@@ -55,7 +55,6 @@ function save(){
 }
 const dateKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const active=()=>activePieces(board,removed);
-const echoes=()=>traces(board,removed);
 function clearMark(){marked=null;markRay=false;markBlocked=false;markProblem=null;}
 function context(p){
   const d=p?direction(p):DIRECTIONS[0];
@@ -64,13 +63,11 @@ function context(p){
 }
 function play(event,p){audio.play(event,context(p));}
 function intro(){
-  if(board.traceDepth&&board.rooms?.length)return 'El recinto sólo se atraviesa desde fuera cuando queda vacío.';
-  if(board.traceDepth)return 'La huella bloquea el paso durante la siguiente jugada.';
+  if(board.rooms?.length)return 'El recinto sólo se atraviesa desde fuera cuando queda vacío.';
   return 'Retira las flechas con salida libre.';
 }
 function afterMove(message){
   if(!active().length)say('Tablero despejado.');
-  else if(canDefer(board,removed))say('No queda salida. Disipa las huellas o deshaz.');
   else say(message||'');
 }
 const point=([x,y])=>[x*64+32,y*64+32];
@@ -115,9 +112,9 @@ function loadBoard(message){
   const saved=state.plays[playKey];removed=[];
   if(Array.isArray(saved)){
     for(const id of saved){
-      if(id===null&&canDefer(board,removed)){removed.push(null);continue;}
+      if(id===null)continue; // Skip obsolete pause entries from existing saved games.
       const p=active().find(p=>p.id===id);
-      if(p&&obstruction(board,p,active(),echoes())===null)removed.push(id);
+      if(p&&obstruction(board,p,active())===null)removed.push(id);
       else break;
     }
   }
@@ -131,13 +128,9 @@ function drawRoom(room,pieces){
   return svg('rect',{x:room.x*64+4,y:room.y*64+4,width:room.w*64-8,height:room.h*64-8,rx:2,
     class:'fuga-room'+(closed?' is-closed':'')+(blocked?' is-blocked':'')});
 }
-function drawTrace(p){
-  const blocked=markProblem?.kind==='trace'&&markProblem.id===p.id;
-  return svg('path',{d:line(p.cells.map(point)),class:'fuga-trace'+(blocked?' is-blocked':'')});
-}
 function renderArt(){
   const pieces=active();
-  art.replaceChildren(...(board.rooms||[]).map(room=>drawRoom(room,pieces)),...echoes().map(drawTrace),...pieces.map(drawPiece));
+  art.replaceChildren(...(board.rooms||[]).map(room=>drawRoom(room,pieces)),...pieces.map(drawPiece));
 }
 function drawPiece(p){
   const d=direction(p),points=p.cells.map(point),head=points.at(-1);
@@ -185,10 +178,6 @@ function render(focus){
   $('remaining').textContent=pieces.length+' '+(pieces.length===1?'flecha':'flechas');
   $('undo').disabled=!removed.length;$('hint').disabled=!pieces.length;$('reset').disabled=!removed.length;
   $('win').hidden=pieces.length!==0;
-  $('defer').hidden=!canDefer(board,removed);
-  const pauses=removed.filter(id=>id===null).length;
-  $('win-summary').hidden=!board.traceDepth;
-  $('win-summary').textContent=pauses===0?'Sin disipar huellas.':pauses+(pauses===1?' disipación de huellas.':' disipaciones de huellas.');
   if(focus){
     const candidates=focus.kind==='list'?[...list.querySelectorAll('button')]:[...cells.querySelectorAll('button')];
     const next=candidates.find(b=>Number(b.dataset.id)===focus.id)||candidates.find(b=>Number(b.dataset.id)>focus.id)||candidates[0];
@@ -203,11 +192,11 @@ function updateMark(id,showRay,problem=null){
 function remove(id,focus){
   const pieces=active(),p=pieces.find(p=>p.id===id);
   if(!p)return;
-  const blocked=obstruction(board,p,pieces,echoes());
+  const blocked=obstruction(board,p,pieces);
   if(blocked){
     updateMark(id,true,blocked);
     play('blocked',p);
-    say(blocked.kind==='trace'?'La huella aún ocupa esa trayectoria.':blocked.kind==='room'?'Vacía el recinto antes de atravesarlo desde fuera.':'Salida bloqueada. Despeja su trayectoria.');
+    say(blocked.kind==='room'?'Vacía el recinto antes de atravesarlo desde fuera.':'Salida bloqueada. Despeja su trayectoria.');
     return;
   }
   const opened=(board.rooms||[]).some(room=>inRoom(p.cells.at(-1),room)&&isClosed(room,pieces)&&!isClosed(room,pieces.filter(q=>q.id!==id)));
@@ -228,7 +217,7 @@ function remove(id,focus){
     say('Tablero despejado.');
     if(menu.open){closeMenu();$('advance').focus({preventScroll:true});}
   }
-  else {play(opened?'room':'move',p);afterMove(opened?'Recinto abierto.':board.traceDepth?'Huella activa.':'Flecha retirada.');}
+  else {play(opened?'room':'move',p);afterMove(opened?'Recinto abierto.':'Flecha retirada.');}
 }
 cells.addEventListener('click',e=>{
   const el=e.target.closest('[data-piece]');if(!el)return;
@@ -241,23 +230,17 @@ list.addEventListener('click',e=>{
 });
 $('hint').addEventListener('click',()=>{
   const p=available(board,removed)[0];
-  if(!p){if(canDefer(board,removed))say('Disipa las huellas o deshaz.');return;}updateMark(p.id,true);
+  if(!p)return;updateMark(p.id,true);
   say('La flecha resaltada tiene salida libre.');
 });
 $('undo').addEventListener('click',()=>{
   if(!removed.length)return;
-  const id=removed.pop();clearMark();save();render();play('undo');
-  afterMove(id===null?'Disipación deshecha.':'Flecha recuperada.');
+  removed.pop();clearMark();save();render();play('undo');
+  afterMove('Flecha recuperada.');
 });
 $('reset').addEventListener('click',()=>{
   removed=[];clearMark();save();render();
   say(intro());
-});
-$('defer').addEventListener('click',()=>{
-  if(!canDefer(board,removed))return;
-  removed.push(null);clearMark();save();render();play('defer');
-  afterMove('Las huellas se han disipado.');
-  const first=cells.querySelector('button');if(first)first.focus({preventScroll:true});
 });
 $('sound').addEventListener('click',()=>{
   state.sound=!state.sound;applySettings();save();
