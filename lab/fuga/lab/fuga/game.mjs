@@ -1,5 +1,6 @@
 import {classic,variant,direction,obstruction,activePieces,available,DIRECTIONS,LEVEL_COUNT} from './engine.mjs?v=6';
 import {createSound} from './sound.mjs?v=3';
+import {freshAttempt,points,perfect,registerResult,formatTime} from './score.mjs?v=8';
 const $=id=>document.getElementById(id);
 const root=$('fuga'), cells=$('cells'), art=$('art'), status=$('status'), list=$('piece-list');
 const KEY='gv-fuga-v3';
@@ -36,6 +37,56 @@ state.volume=Math.max(0,Math.min(100,state.volume));
 state.sound=state.sound!==false;
 if(!state.plays||typeof state.plays!=='object')state.plays={};
 if(!Array.isArray(state.completed))state.completed=[];
+// Scoring is additional data in the existing save, not a new progress format.
+for(const key of ['attempts','records'])if(!state[key]||typeof state[key]!=='object'||Array.isArray(state[key]))state[key]={};
+if(!state.totals||typeof state.totals!=='object')state.totals={};
+for(const key of ['solved','perfect','streak','bestStreak'])if(!Number.isFinite(state.totals[key])||state.totals[key]<0)state.totals[key]=0;
+let attempt, recordKey, recordLabel, clockStart=null, newRecord=false;
+const number=n=>n.toLocaleString('es-MX');
+function syncClock(){
+  const now=performance.now();
+  if(clockStart!==null&&attempt)attempt.elapsed+=Math.max(0,now-clockStart);
+  clockStart=null;
+}
+function resumeClock(){
+  if(attempt&&!attempt.finished&&!document.hidden&&!exiting&&clockStart===null)clockStart=performance.now();
+}
+function checkpoint(){
+  if(!attempt)return;
+  syncClock();resumeClock();save();
+}
+function renderScore(){
+  if(!attempt)return;
+  const record=state.records[recordKey];
+  $('score').textContent=attempt.eligible?number(points(attempt,board.pieces.length)):'—';
+  $('timer').textContent=formatTime(attempt.elapsed);
+  $('errors').textContent=number(attempt.errors);
+  $('record').textContent=record?number(record.score):'—';
+  $('record-group').textContent=recordLabel;
+  $('record-best').textContent=record?number(record.score):'—';
+  $('record-time').textContent=record?formatTime(record.elapsed):'—';
+  for(const [id,key] of [['solved','solved'],['perfect','perfect'],['streak','streak'],['best-streak','bestStreak']])
+    $('record-'+id).textContent=number(state.totals[key]);
+  if(attempt.finished){
+    $('final-score').textContent=attempt.eligible?number(points(attempt,board.pieces.length)):'—';
+    $('result-detail').textContent=formatTime(attempt.elapsed)+' · '+attempt.errors+' '+(attempt.errors===1?'error':'errores')+' · '+(board.pieces.length+attempt.errors+attempt.undos*2)+' movimientos';
+    $('result-bonus').textContent=attempt.eligible?(perfect(attempt)?'+1,500 · partida perfecta':'+500 · tablero resuelto'):'Partida anterior al sistema de puntuación.';
+    $('result-record').textContent=newRecord?'Nuevo récord personal.':'';
+  }
+}
+function setupAttempt(){
+  const saved=state.attempts[playKey];
+  attempt=Object.assign(freshAttempt(removed.length===0),saved&&typeof saved==='object'?saved:{});
+  for(const key of ['elapsed','errors','hints','undos'])if(!Number.isFinite(attempt[key])||attempt[key]<0)attempt[key]=0;
+  attempt.finished=active().length===0;
+  // Never award records for a board completed before scoring was introduced.
+  if(attempt.finished&&!saved)attempt.eligible=false;
+  state.attempts[playKey]=attempt;
+  const count=board.pieces.length;
+  recordKey=state.mode==='classic'?playKey:state.mode==='daily'?'daily-'+count:'free-'+state.difficulty+'-'+count;
+  recordLabel=state.mode==='classic'?'Nivel '+state.level:state.mode==='daily'?'Diario · '+count+' flechas':state.difficulty+' · '+count+' flechas';
+  newRecord=false;clockStart=null;resumeClock();
+}
 let exiting=false;
 let board,removed=[],playKey,marked=null,markBlocked=false,markProblem=null;
 function say(message){
@@ -106,6 +157,7 @@ function updateChoices(){
   $('advance').textContent=state.mode==='classic'&&state.level<LEVEL_COUNT?'Siguiente nivel →':state.mode==='daily'?'Jugar nivel clásico': 'Nuevo laberinto →';
 }
 function loadBoard(message){
+  if(attempt){syncClock();save();}
   if(state.mode==='classic'){playKey='classic-'+state.level;board=classic(state.level);}
   else if(state.mode==='daily'){playKey='daily-'+dateKey();board=variant(playKey,'Normal');}
   else {playKey='free-'+state.difficulty+'-'+state.freeSeed;board=variant(playKey,state.difficulty,state.freeRound);}
@@ -118,9 +170,9 @@ function loadBoard(message){
       else break;
     }
   }
-  clearMark();
+  clearMark();setupAttempt();
   updateChoices();render();
-  afterMove(message||(!removed.length?intro():'Busca una salida libre.'));
+  afterMove(message||(!attempt.eligible&&!attempt.finished?'Reinicia para registrar una puntuación.':!removed.length?intro():'Busca una salida libre.'));
   save();
 }
 function renderArt(){
@@ -167,7 +219,8 @@ function render(focus){
   }
   renderArt();
   $('remaining').textContent=pieces.length+' '+(pieces.length===1?'flecha':'flechas');
-  $('undo').disabled=!removed.length;$('hint').disabled=!pieces.length;$('reset').disabled=!removed.length;
+  $('undo').disabled=!removed.length;$('hint').disabled=!pieces.length;$('reset').disabled=false;
+  renderScore();
   $('win').hidden=pieces.length!==0;
   if(focus){
     const candidates=focus.kind==='list'?[...list.querySelectorAll('button')]:[...cells.querySelectorAll('button')];
@@ -186,13 +239,14 @@ async function remove(id,focus){
   if(!p)return;
   const blocked=obstruction(board,p,pieces);
   if(blocked){
+    syncClock();attempt.errors++;resumeClock();save();renderScore();
     updateMark(id,blocked);
     play('blocked',p);
-    say('Otra flecha está en la trayectoria.');
+    say('Otra flecha está en la trayectoria. −150 puntos.');
     return;
   }
   if(!state.still&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    exiting=true;
+    syncClock();exiting=true;save();renderScore();
     const original=board, key=playKey;
     const controls=[...root.querySelectorAll('button,select,input')];
     const disabled=controls.map(b=>b.disabled);
@@ -230,8 +284,12 @@ async function remove(id,focus){
     exiting=false;
     if(board!==original||playKey!==key)return;
   }
+  syncClock();
   removed.push(id);clearMark();
   const win=active().length===0;
+  attempt.finished=win;
+  if(win)newRecord=registerResult(state.records,state.totals,recordKey,attempt,board.pieces.length);
+  else resumeClock();
   if(win&&state.mode==='classic'&&!state.completed.includes(state.level))state.completed.push(state.level);
   save();render(focus);
   if(win){
@@ -252,16 +310,20 @@ list.addEventListener('click',e=>{
 });
 $('hint').addEventListener('click',()=>{
   const p=available(board,removed)[0];
-  if(!p)return;updateMark(p.id);
-  say('La flecha resaltada tiene salida libre.');
+  if(!p)return;
+  syncClock();attempt.hints++;resumeClock();save();renderScore();updateMark(p.id);
+  say('La flecha resaltada tiene salida libre. −100 puntos.');
 });
 $('undo').addEventListener('click',()=>{
   if(!removed.length)return;
+  syncClock();attempt.undos++;attempt.finished=false;newRecord=false;resumeClock();
   removed.pop();clearMark();save();render();play('undo');
-  afterMove('Flecha recuperada.');
+  afterMove('Flecha recuperada. −100 puntos.');
 });
 $('reset').addEventListener('click',()=>{
-  removed=[];clearMark();save();render();
+  syncClock();removed=[];clearMark();
+  attempt=freshAttempt();state.attempts[playKey]=attempt;newRecord=false;resumeClock();
+  save();render();
   say(intro());
 });
 $('sound').addEventListener('click',()=>{
@@ -286,4 +348,11 @@ $('advance').addEventListener('click',()=>{
   const first=cells.querySelector('button');if(first)first.focus({preventScroll:true});
 });
 applySettings();loadBoard();
+// The clock is monotonic while visible. Save regularly and on leaving so
+// reloading, changing modes or hiding the tab cannot erase elapsed play.
+setInterval(()=>{if(clockStart!==null){checkpoint();renderScore();}},500);
+document.addEventListener('visibilitychange',()=>{checkpoint();renderScore();});
+window.addEventListener('pagehide',()=>{syncClock();save();});
+window.addEventListener('pageshow',()=>resumeClock());
+
 
