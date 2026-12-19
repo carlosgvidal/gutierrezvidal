@@ -264,6 +264,8 @@ function render(focus){
     list.append(b);
   }
   renderArt();
+  $('progress').max=board.pieces.length;
+  $('progress').value=removed.length;
   $('remaining').textContent=pieces.length+' '+(pieces.length===1?'flecha':'flechas');
   $('undo').disabled=!removed.length;$('hint').disabled=!pieces.length;$('reset').disabled=false;
   renderScore();

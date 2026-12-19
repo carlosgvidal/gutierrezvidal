@@ -9,7 +9,7 @@ body { background:#f6f4ee; }
   width:100%; height:100vh; height:100dvh; min-width:0; overflow:hidden;
   padding: max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
     max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
-  color:var(--fg); background:var(--bg); font:16px/1.35 Helvetica,Arial,sans-serif;
+  color:var(--fg); background:var(--bg); font:16px/1.35 system-ui,sans-serif;
 }
 .fuga.is-dark { --fg:#d9ded8; --bg:#1e2629; --board:#273235; --ink:#bec9c3; --line:#475557; --muted:#abb6b2; --accent:#72d4d1; --tint:#25474b; --warning:#f4a288; color-scheme:dark; }
 .fuga.is-large { --stroke:10; }
@@ -17,25 +17,16 @@ body { background:#f6f4ee; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
 .fuga button,.fuga select,.fuga summary {
   min-height:44px; min-width:44px; font:inherit; font-weight:600; color:var(--fg);
-  background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:7px 12px;
+  background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:7px 12px;
   cursor:pointer; touch-action:manipulation;
 }
 .fuga button:hover:not(:disabled),.fuga summary:hover { border-color:var(--fg); }
 .fuga button:focus-visible,.fuga select:focus-visible,.fuga summary:focus-visible,.fuga-back:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .fuga button[aria-pressed="true"],.fuga #advance { color:var(--bg); background:var(--fg); border-color:var(--fg); }
 .fuga button:disabled { cursor:default; opacity:.45; }
-.fuga-top { display:grid; grid-template-columns:1fr auto 1fr; gap:6px; align-items:center; border-bottom:1px solid var(--line); padding-bottom:5px; }
-.fuga-identity { display:flex; align-items:center; gap:6px; min-width:0; }
-.fuga-back { display:grid; place-items:center; width:36px; height:44px; color:var(--fg); text-decoration:none; font-size:24px; flex:none; }
-.fuga h1 { font-size:clamp(22px,4vw,34px); font-weight:800; letter-spacing:-.065em; line-height:1; margin:0; }
-.fuga-levelbar { text-align:center; min-width:0; }
-.fuga-levelbar h2 { font-size:clamp(14px,2vw,18px); font-weight:700; white-space:nowrap; margin:0; }
-#remaining { color:var(--muted); display:block; font-size:13px; font-variant-numeric:tabular-nums; }
-#menu { justify-self:end; display:grid; place-items:center; padding:0; }
-#menu svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
 .fuga-stage { position:relative; min-width:0; min-height:0; display:grid; grid-template-rows:minmax(0,1fr); }
-.fuga-board-scroll { min-width:0; min-height:0; display:grid; place-items:center; container-type:size; overflow:hidden; }
-.fuga-board { width:min(100cqw,100cqh); aspect-ratio:1; position:relative; border:1px solid var(--line); border-radius:3px; background:var(--board); overflow:hidden; }
+.fuga-board-scroll { min-width:0; min-height:0; display:grid; place-items:center; container-type:size; overflow:visible; }
+.fuga-board { width:min(100cqw,100cqh); aspect-ratio:1; position:relative; border:1px solid var(--line); border-radius:clamp(10px,2vmin,20px); background:var(--board); overflow:hidden; }
 .fuga-cells { display:grid; grid-template-columns:repeat(var(--n,4),minmax(0,1fr)); grid-template-rows:repeat(var(--n,4),minmax(0,1fr)); position:absolute; inset:0; }
 .fuga-cell { position:relative; display:grid; place-items:center; padding:0; }
 .fuga-cell[data-piece] { cursor:pointer; touch-action:manipulation; }
@@ -49,10 +40,6 @@ body { background:#f6f4ee; }
 .fuga-piece.is-marked { color:var(--accent); }
 .fuga-piece.is-blocked { color:var(--warning); }
 .fuga-piece.is-marked .fuga-stroke { stroke-width:calc(var(--stroke) + 2); }
-.fuga-bottom { display:grid; justify-items:center; gap:5px; }
-.fuga-status { height:2.6em; display:grid; place-items:center; text-align:center; padding-inline:4px; margin:0; font-size:clamp(12px,2.8vw,15px); color:var(--muted); }
-.fuga-actions { display:flex; justify-content:center; gap:7px; width:min(100%,420px); }
-.fuga-actions button { flex:1; padding-inline:5px; font-size:14px; }
 .fuga-win { position:absolute; inset:0; z-index:3; display:flex; gap:16px; flex-direction:column; justify-content:center; align-items:center; text-align:center; background:var(--bg); }
 .fuga-win strong { font-size:clamp(23px,5vw,42px); line-height:1.1; letter-spacing:-.04em; }
 .fuga-menu { width:min(420px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; overscroll-behavior:contain; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:16px; }
@@ -71,15 +58,6 @@ body { background:#f6f4ee; }
 .fuga-options,.fuga-piece-list { display:grid; gap:6px; margin-bottom:14px; }
 .fuga-piece-list button { text-align:left; overflow-wrap:anywhere; }
 .fuga-piece-list button.is-marked { outline:2px dashed var(--accent); outline-offset:-2px; }
-@media (max-width:380px) { .fuga { padding-inline:8px; } .fuga-identity { gap:2px; } .fuga-back { width:28px; } }
-@media (orientation:landscape) and (max-height:500px) {
-  .fuga { grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:8px; }
-  .fuga-top { display:flex; flex-direction:column; justify-content:center; border:0; gap:14px; }
-  .fuga-identity { justify-content:center; }
-  .fuga-bottom { align-content:center; }
-  .fuga-status { height:auto; min-height:3em; }
-  .fuga-actions { flex-direction:column; }
-}
 @media (forced-colors:active) {
   .fuga, .fuga.is-dark { --ink:CanvasText; --fg:CanvasText; --bg:Canvas; --board:Canvas; --line:CanvasText; --accent:Highlight; --tint:Canvas; --muted:CanvasText; --warning:Highlight; }
   .fuga button[aria-pressed="true"] { border:2px solid Highlight; color:HighlightText; background:Highlight; }
@@ -92,12 +70,6 @@ body { background:#f6f4ee; }
 .fuga-audio input { width:100%; accent-color:var(--fg); min-height:28px; margin:0; cursor:pointer; }
 
 
-/* Compact scoreboard, subordinate to the board. */
-.fuga-scorebar { grid-column:1/-1; display:grid; grid-template-columns:1.25fr 1fr .8fr 1.2fr; gap:4px; width:100%; max-width:520px; justify-self:center; padding:2px 0 3px; }
-.fuga-scorebar > div { min-width:0; display:grid; justify-items:center; gap:0; }
-.fuga-scorebar span,.fuga-result > span { color:var(--muted); font-size:11px; }
-.fuga-scorebar strong { font-size:clamp(14px,3.5vw,19px); line-height:1.15; font-variant-numeric:tabular-nums; letter-spacing:-.03em; white-space:nowrap; }
-.fuga-score-main strong { color:var(--accent); }
 .fuga-result { display:grid; gap:3px; justify-items:center; }
 .fuga-result b { font-size:clamp(28px,7vw,56px); color:var(--accent); font-variant-numeric:tabular-nums; line-height:1; letter-spacing:-.055em; }
 .fuga-result p { margin:0; color:var(--muted); font-size:13px; }
@@ -105,20 +77,138 @@ body { background:#f6f4ee; }
 .fuga-record-list { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin:0 0 14px; font-size:14px; }
 .fuga-record-list dt { color:var(--muted); }
 .fuga-record-list dd { margin:0; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
-@media (orientation:landscape) and (max-height:500px) {
-  .fuga-top { gap:5px; }
-  .fuga-scorebar { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:5px; }
-  .fuga-scorebar strong { font-size:14px; }
-  .fuga-win { gap:7px; }
-  .fuga-result b { font-size:30px; }
-  .fuga-result p { font-size:11px; }
-}
-@media (max-height:360px) { .fuga-win { gap:5px; } .fuga-win strong { font-size:21px; } }
-
-
 /* A short typographic response, without covering the board. */
 #score.score-gain { animation:fuga-score-gain .38s ease-out; }
 #score.score-loss { animation:fuga-score-loss .34s ease-out; }
 @keyframes fuga-score-gain { 0% { transform:scale(1.22); } 100% { transform:scale(1); } }
 @keyframes fuga-score-loss { 0% { color:var(--warning); } 100% { color:var(--accent); } }
 @media (prefers-reduced-motion:reduce) { #score.score-gain,#score.score-loss { animation:none; } }
+
+/* The controls form a single column beside the puzzle on wide screens. */
+.fuga {
+  --space:clamp(12px,2.8vmin,36px);
+  --soft:color-mix(in srgb,var(--fg) 5%,var(--bg));
+  padding:max(var(--space),env(safe-area-inset-top)) max(var(--space),env(safe-area-inset-right))
+    max(var(--space),env(safe-area-inset-bottom)) max(var(--space),env(safe-area-inset-left));
+  gap:clamp(8px,2vmin,22px);
+  font-variant-numeric:tabular-nums;
+}
+.fuga-top,.fuga-bottom { width:min(100%,740px); justify-self:center; min-width:0; }
+.fuga-top { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:14px 0; }
+.fuga-identity { display:flex; align-items:center; gap:10px; }
+.fuga h1 { font:900 clamp(30px,5.5vmin,48px)/1 Helvetica,Arial,sans-serif; letter-spacing:-.078em; margin:0; }
+.fuga h1 span,#score,#score-factor { color:var(--accent); }
+.fuga-back,#menu,#close-menu { display:grid; place-items:center; width:44px; height:44px; padding:0; color:var(--fg); border-radius:50%; text-decoration:none; }
+#menu { justify-self:end; }
+.ui-icon,#menu svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.fuga-levelbar { display:grid; justify-items:center; gap:2px; }
+.fuga-levelbar h2 { margin:0; font-size:17px; font-weight:650; letter-spacing:-.035em; }
+#remaining,.fuga-status { color:var(--muted); font-size:13px; }
+#progress { display:block; width:100%; min-width:88px; height:4px; margin-top:5px; appearance:none; border:0; border-radius:4px; background:var(--line); color:var(--accent); overflow:hidden; }
+#progress::-webkit-progress-bar { background:var(--line); }
+#progress::-webkit-progress-value { background:var(--accent); border-radius:4px; transition:width .24s ease; }
+#progress::-moz-progress-bar { background:var(--accent); }
+.fuga-scorebar { grid-column:1/-1; display:grid; grid-template-columns:1.2fr 1fr .85fr 1fr; padding-top:13px; border-top:1px solid var(--line); }
+.fuga-scorebar > div { display:grid; justify-items:center; gap:4px; min-width:0; }
+.fuga-scorebar > div+div { border-left:1px solid var(--line); }
+.fuga-scorebar > div > span,.fuga-result > span { font-size:11px; font-weight:600; color:var(--muted); }
+#score-factor { font-weight:650; margin-left:2px; }
+.fuga-scorebar strong { font:600 clamp(18px,3vmin,24px)/1.1 system-ui,sans-serif; font-variant-numeric:tabular-nums; letter-spacing:-.045em; }
+.fuga-board { box-shadow:0 8px 26px #28302d0a,0 2px 4px #28302d05; }
+.fuga-bottom { display:grid; justify-items:center; gap:12px; }
+.fuga-status { display:grid; align-content:center; text-align:center; margin:0; min-height:2.7em; line-height:1.35; }
+.fuga-actions { display:flex; width:min(100%,480px); gap:8px; }
+.fuga-actions button { display:flex; flex:1; align-items:center; justify-content:center; gap:7px; min-width:0; padding:10px 2px; font-size:13px; font-weight:550; }
+.fuga-actions .ui-icon { width:18px; height:18px; }
+#hint { color:var(--accent); background:var(--tint); border-color:transparent; }
+.fuga-menu { border-radius:22px; padding:clamp(14px,4vw,24px); box-shadow:0 18px 70px #111c2030; }
+.fuga-menu::backdrop { background:#18242755; backdrop-filter:blur(5px); }
+.fuga-menu-head h2 { font-size:25px; letter-spacing:-.045em; }
+.fuga-menu button,.fuga-menu select,.fuga-menu summary { font-size:14px; font-weight:550; }
+.fuga-modes { padding:4px; background:var(--soft); border-radius:15px; gap:2px; }
+.fuga-modes button { background:transparent; border:0; }
+.fuga-menu summary { display:flex; align-items:center; justify-content:space-between; border-radius:0; min-height:50px; }
+.fuga-menu summary::-webkit-details-marker { display:none; }
+.fuga-menu summary::after { content:''; width:6px; height:6px; border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin-right:6px; }
+.fuga-menu details[open] summary::after { transform:rotate(225deg); }
+.fuga-menu details[open] summary { color:var(--accent); }
+.fuga-menu p { line-height:1.55; }
+.fuga-audio input { accent-color:var(--accent); }
+.fuga-win { background:var(--board); border:1px solid var(--line); border-radius:18px; margin:auto; width:min(100%,640px); height:min(100%,600px); padding:14px; overflow:auto; justify-content:safe center; }
+.fuga-result { gap:8px; }
+.fuga-result p:empty { display:none; }
+.fuga #advance { padding:12px 20px; color:var(--bg); background:var(--accent); border-color:var(--accent); }
+@media (hover:hover) {
+  .fuga-back:hover,#menu:hover,#close-menu:hover,.fuga-actions button:enabled:hover { background:var(--soft); color:var(--accent); }
+  #hint:enabled:hover { border-color:var(--accent); }
+  .fuga-menu summary:hover { color:var(--accent); }
+}
+@media (min-width:840px) and (min-height:501px) and (min-aspect-ratio:6/5) {
+  .fuga { grid-template-columns:clamp(260px,24vw,330px) minmax(0,min(100dvh - 2 * var(--space),900px));
+    grid-template-rows:1fr auto auto 1fr; justify-content:center; gap:0 clamp(32px,5vw,88px); }
+  .fuga-stage { grid-column:2; grid-row:1/-1; }
+  .fuga-top { grid-column:1; grid-row:2; grid-template-columns:1fr auto; row-gap:clamp(20px,4.5vh,56px); }
+  .fuga-identity { display:contents; }
+  .fuga-back { grid-column:1; grid-row:1; border:1px solid var(--line); }
+  #menu { grid-column:2; grid-row:1; }
+  .fuga h1 { grid-row:2; grid-column:1/-1; font-size:clamp(68px,min(8.2vw,11vh),108px); margin:-.07em 0 -.08em -.055em; }
+  .fuga-levelbar { grid-column:1/-1; grid-template-columns:1fr auto; align-items:baseline; justify-items:start; gap:7px; }
+  .fuga-levelbar h2 { font-size:clamp(19px,2.6vh,25px); }
+  #remaining { font-size:14px; }
+  #progress { grid-column:1/-1; }
+  .fuga-scorebar { grid-template-columns:1fr 1fr; gap:clamp(14px,3vh,30px) 18px; padding:0; border:0; }
+  .fuga-scorebar > div { justify-items:start; }
+  .fuga-scorebar > div+div { border:0; }
+  .fuga-scorebar > div > span { font-size:13px; }
+  .fuga-scorebar strong { font-size:clamp(24px,3.6vh,36px); }
+  .fuga-bottom { grid-column:1; grid-row:3; margin-top:clamp(16px,3vh,42px); gap:14px; }
+  .fuga-status { justify-self:start; text-align:left; font-size:14px; }
+  .fuga-actions button { flex-direction:column; gap:6px; padding:12px 2px; }
+  .fuga-actions .ui-icon { width:21px; height:21px; }
+}
+@media (max-width:560px) {
+  .fuga-identity { gap:2px; }
+  .fuga-back { margin-left:-8px; }
+  .fuga-levelbar h2 { font-size:15px; }
+  .fuga-actions button { flex-direction:column; gap:5px; font-size:12px; }
+  .fuga-top { align-self:end; }
+  .fuga-scorebar > div > span { font-size:10px; }
+}
+@media (max-width:365px) {
+  .fuga h1 { font-size:24px; }
+  .fuga-back { width:36px; }
+  .fuga-scorebar strong { font-size:16px; }
+}
+@media (max-height:650px) {
+  .fuga { --space:10px; }
+  .fuga-top,.fuga-bottom { row-gap:8px; }
+  .fuga-scorebar { padding-top:6px; }
+  .fuga-actions button { padding-block:6px; }
+  .fuga-win { gap:6px; }
+  .fuga-result { gap:3px; }
+  .fuga-result b { font-size:32px; }
+  .fuga-win strong { font-size:24px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .fuga { grid-template-columns:minmax(0,1fr) minmax(0,2.55fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:8px; }
+  .fuga-top,.fuga-bottom { display:flex; flex-direction:column; align-items:center; justify-content:center; align-self:stretch; gap:8px; overflow:auto; }
+  .fuga h1 { font-size:23px; }
+  .fuga-identity { gap:0; }
+  .fuga-levelbar h2 { font-size:14px; }
+  .fuga-scorebar { width:100%; grid-template-columns:repeat(2,1fr); row-gap:8px; }
+  .fuga-scorebar > div+div { border:0; }
+  .fuga-scorebar strong { font-size:15px; }
+  .fuga-scorebar > div > span { font-size:10px; }
+  .fuga-actions { flex-direction:column; }
+  .fuga-actions button { font-size:12px; gap:4px; flex-direction:row; }
+  .fuga-status,.fuga-result p { font-size:12px; }
+}
+@media (prefers-reduced-motion:reduce) { #progress::-webkit-progress-value { transition:none; } }
+
+/* Avoid dimming the whole interface during the short exit animation. */
+.fuga:has(#menu:disabled) :is(#menu,#hint,#reset) { opacity:1; }
+@media (orientation:portrait) and (min-height:680px) {
+  .fuga { grid-template-rows:minmax(min-content,1fr) minmax(0,min(100vw - 2 * var(--space),100dvh - 340px)) minmax(min-content,1fr); gap:clamp(14px,2.5vh,32px); }
+  .fuga-top { align-self:end; }
+  .fuga-bottom { align-self:start; }
+}
