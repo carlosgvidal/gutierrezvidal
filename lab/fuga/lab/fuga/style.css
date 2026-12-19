@@ -89,3 +89,20 @@ body { background:#faf9f6; }
   .fuga button[aria-pressed="true"] { border:2px solid Highlight; color:HighlightText; background:Highlight; }
   .fuga-art { forced-color-adjust:none; }
 }
+
+/* The footprint of absence and the distinction between inside and outside. */
+.fuga { --trace:#416d9a; --room:#9c682c; --room-tint:#fff1d7; }
+.fuga.is-dark { --trace:#99c6e9; --room:#d8b27d; --room-tint:#342817; }
+.fuga-room { stroke:var(--room); stroke-width:2.5; fill:none; stroke-dasharray:5 5; opacity:.35; }
+.fuga-room.is-closed { stroke-width:3; stroke-dasharray:none; fill:var(--room-tint); opacity:.8; }
+.fuga-room.is-blocked { stroke:var(--warning); stroke-width:4.5; opacity:1; }
+.fuga-trace { stroke:var(--trace); stroke-width:5.5; stroke-dasharray:6 9; stroke-linecap:round; stroke-linejoin:round; fill:none; opacity:.85; }
+.fuga-trace.is-blocked { stroke:var(--warning); stroke-width:8; opacity:1; }
+#defer { border-color:var(--trace); color:var(--trace); }
+#win-summary { margin:0; color:var(--muted); font-size:14px; }
+.fuga-audio { display:grid; grid-template-columns:1fr; gap:7px; padding:0 0 14px; }
+.fuga-audio label { display:flex; justify-content:space-between; color:var(--muted); font-size:14px; }
+.fuga-audio input { width:100%; accent-color:var(--fg); min-height:28px; margin:0; cursor:pointer; }
+@media (forced-colors:active) {
+  .fuga { --trace:Highlight; --room:CanvasText; --room-tint:Canvas; }
+}
