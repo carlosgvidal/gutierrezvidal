@@ -46,12 +46,13 @@ function random(seed) {
 }
 const pick=(a,r)=>a[Math.floor(r()*a.length)];
 export const LEVEL_COUNT=60;
+function configForCount(target) {
+  // One more arrow per round; the board grows only when the density requires it.
+  return {n:Math.max(4,Math.ceil(Math.sqrt(target*3.15))),target,
+    maxLength:Math.min(8,3+Math.floor((target-3)/7))};
+}
 export function levelConfig(level) {
-  if(level<=4) return {n:4,target:level+2,maxLength:3};
-  if(level<=14) return {n:5,target:7+Math.floor((level-5)/4),maxLength:4};
-  if(level<=32) return {n:6,target:10+Math.floor((level-15)/6),maxLength:5};
-  if(level<=48) return {n:7,target:14+Math.floor((level-33)/6),maxLength:6};
-  return {n:8,target:17+Math.floor((level-49)/4),maxLength:7};
+  return configForCount(level+2);
 }
 export function tutorial() {
   return {n:4,pieces:[
@@ -60,61 +61,97 @@ export function tutorial() {
     {id:3,cells:[[3,3],[2,3],[1,3]]}
   ]};
 }
-/** Build in reverse solution order: every newly placed arrow has a clear exit.
- * Favor new arrows that obstruct existing exit rays to produce interdependence. */
-export function generate(seed,config) {
-  const {n,target,maxLength}=config, r=random(seed);
-  let bestBoard=null,bestRank=-Infinity;
-  for(let build=0;build<5;build++) {
-    const pieces=[], used=new Map();
-    while(pieces.length<target) {
-      const oldRays=pieces.map(p=>new Set(ray(p,n).map(c=>key(...c))));
-      const alreadyBlocked=pieces.map(p=>blocker(p,pieces,n)!==null);
-      let best=null, bestScore=-Infinity;
-      for(let sample=0;sample<160;sample++) {
-        const hx=Math.floor(r()*n),hy=Math.floor(r()*n), d=pick(DIRECTIONS,r);
-        const px=hx-d.x,py=hy-d.y;
-        if(!inside(px,py,n)||used.has(key(hx,hy))||used.has(key(px,py))) continue;
-        const cells=[[hx,hy],[px,py]], local=new Set(cells.map(c=>key(...c)));
-        const forbidden=new Set();
-        let clear=true;
-        for(let x=hx+d.x,y=hy+d.y;inside(x,y,n);x+=d.x,y+=d.y) {
-          const k=key(x,y); forbidden.add(k);
-          if(used.has(k)){clear=false;break;}
-        }
-        if(!clear) continue;
-        const desired=2+Math.floor(r()*Math.max(1,maxLength-1));
-        for(let l=2;l<desired;l++) {
-          const [x,y]=cells.at(-1);
-          const options=DIRECTIONS.map(t=>[x+t.x,y+t.y]).filter(([a,b])=>inside(a,b,n)&&!used.has(key(a,b))&&!local.has(key(a,b))&&!forbidden.has(key(a,b)));
-          if(!options.length) break;
-          const next=pick(options,r); cells.push(next); local.add(key(...next));
-        }
-        const blocks=oldRays.filter(set=>cells.some(c=>set.has(key(...c)))).length;
-        const newBlocks=oldRays.filter((set,i)=>!alreadyBlocked[i]&&cells.some(c=>set.has(key(...c)))).length;
-        let turns=0;
-        for(let i=2;i<cells.length;i++) if(cells[i][0]!==cells[i-2][0]&&cells[i][1]!==cells[i-2][1]) turns++;
-        const score=newBlocks*9+blocks*2+turns*0.6+cells.length*0.25+r()*3;
-        if(score>bestScore){bestScore=score;best={id:pieces.length+1,cells:cells.reverse()};}
-      }
-      if(!best) break;
-      pieces.push(best);
-      for(const [x,y] of best.cells) used.set(key(x,y),best.id);
-    }
-    const blocked=pieces.filter(p=>blocker(p,pieces,n)!==null).length;
-    const rank=pieces.length*12+blocked*4+used.size*.12;
-    if(rank>bestRank){bestRank=rank;bestBoard={n,pieces};}
-    if(pieces.length===target&&blocked>=Math.ceil(target*.6)) break;
+
+// Start with disjoint dominoes, choose a valid removal order and extend
+// their tails into unused cells. A later arrow may never occupy an earlier
+// exit ray. Thus the chosen order remains valid, including all bends.
+function buildBoard(n,target,maxLength,r) {
+  const pairs=[], k=(x,y)=>y*n+x;
+  for(let y=0;y+1<n;y+=2)for(let x=0;x+1<n;x+=2){
+    if(r()<.5)pairs.push([[x,y],[x+1,y]],[[x,y+1],[x+1,y+1]]);
+    else pairs.push([[x,y],[x,y+1]],[[x+1,y],[x+1,y+1]]);
   }
-  // Stable labels follow reading order, not the hidden solution.
-  bestBoard.pieces.sort((a,b)=>a.cells.at(-1)[1]-b.cells.at(-1)[1]||a.cells.at(-1)[0]-b.cells.at(-1)[0]);
-  bestBoard.pieces.forEach((p,i)=>p.id=i+1);
-  return bestBoard;
+  if(n%2){
+    for(let x=0;x+1<n;x+=2)pairs.push([[x,n-1],[x+1,n-1]]);
+    for(let y=0;y+1<n;y+=2)pairs.push([[n-1,y],[n-1,y+1]]);
+  }
+  for(let i=pairs.length-1;i>0;i--){
+    const j=Math.floor(r()*(i+1));[pairs[i],pairs[j]]=[pairs[j],pairs[i]];
+  }
+  const left=pairs.slice(0,target), used=new Set(left.flat().map(c=>k(...c)));
+  const remaining=new Set(used), earlier=new Map(), protectedRay=new Set(), pieces=[];
+  const depths=new Map();
+  while(left.length){
+    let best=null,bestScore=-Infinity;
+    for(let i=0;i<left.length;i++)for(const reversed of [false,true]){
+      const cells=reversed?left[i].slice().reverse():left[i].slice();
+      const p={id:pieces.length+1,cells}, exit=ray(p,n).map(c=>k(...c));
+      if(exit.some(cell=>remaining.has(cell)))continue;
+      const blocks=new Set(exit.map(cell=>earlier.get(cell)).filter(Boolean));
+      const depth=blocks.size?1+Math.max(...[...blocks].map(id=>depths.get(id))):0;
+      const score=depth*4+blocks.size*2+exit.length*.12+r()*4;
+      if(score>bestScore){bestScore=score;best={i,p,exit,depth};}
+    }
+    // The rightmost, then bottommost remaining cell always has an exit
+    // along its domino, so at least one candidate must exist.
+    const {i,p,exit,depth}=best;
+    left.splice(i,1);
+    const forbidden=new Set(exit);
+    const desired=2+Math.floor(r()*Math.max(1,maxLength-1));
+    while(p.cells.length<desired){
+      const [x,y]=p.cells[0];
+      const [ax,ay]=p.cells[1];
+      const options=DIRECTIONS.map(d=>[x+d.x,y+d.y]).filter(([a,b])=>
+        inside(a,b,n)&&!used.has(k(a,b))&&!protectedRay.has(k(a,b))&&!forbidden.has(k(a,b)));
+      if(!options.length)break;
+      const bends=options.filter(([a,b])=>a!==ax&&b!==ay);
+      const next=pick(bends.length&&r()<.75?bends:options,r);
+      p.cells.unshift(next);used.add(k(...next));
+    }
+    for(const c of p.cells){remaining.delete(k(...c));earlier.set(k(...c),p.id);}
+    for(const cell of exit)protectedRay.add(cell);
+    depths.set(p.id,depth);pieces.push(p);
+  }
+  return {n,pieces};
+}
+
+export function complexity(board) {
+  const map=occupied(board.pieces), depth=new Map();
+  // Each dependency points from an arrow to one or more arrows that must
+  // leave before it. The longest chain measures more than the piece count.
+  function visit(p) {
+    if(depth.has(p.id))return depth.get(p.id);
+    const ids=new Set(ray(p,board.n).map(c=>map.get(key(...c))).filter(id=>id!==undefined));
+    let d=0;
+    for(const id of ids)d=Math.max(d,1+visit(board.pieces.find(q=>q.id===id)));
+    depth.set(p.id,d);return d;
+  }
+  const depths=board.pieces.map(visit);
+  return {blocked:depths.filter(d=>d>0).length,depth:Math.max(0,...depths),
+    links:depths.reduce((a,b)=>a+b,0)};
+}
+function finish(board) {
+  board.pieces.sort((a,b)=>a.cells.at(-1)[1]-b.cells.at(-1)[1]||a.cells.at(-1)[0]-b.cells.at(-1)[0]);
+  board.pieces.forEach((p,i)=>p.id=i+1);
+  return board;
+}
+export function generate(seed,config) {
+  const {target,maxLength}=config,r=random(seed);
+  const n=Math.max(config.n,Math.ceil(Math.sqrt(2*target+1)));
+  let best=null,rank=-Infinity;
+  for(let attempt=0;attempt<8;attempt++){
+    const board=buildBoard(n,target,maxLength,r);
+    const c=complexity(board);
+    const bends=board.pieces.reduce((sum,p)=>sum+p.cells.slice(2).filter((v,i)=>v[0]!==p.cells[i][0]&&v[1]!==p.cells[i][1]).length,0);
+    const score=c.blocked*5+c.depth*3+c.links/target+bends*.4;
+    if(score>rank){rank=score;best=board;}
+  }
+  return finish(best);
 }
 export function classic(level) {
-  return level===1?tutorial():generate('fuga-classic-v1-'+level,levelConfig(level));
+  return level===1?tutorial():generate('fuga-classic-v2-'+level,levelConfig(level));
 }
-export function variant(seed,difficulty) {
-  const config=difficulty==='Fácil'?{n:5,target:7,maxLength:4}:difficulty==='Difícil'?{n:8,target:19,maxLength:7}:{n:6,target:11,maxLength:5};
-  return generate('fuga-variant-v1-'+seed,config);
+export function variant(seed,difficulty,round=1) {
+  const base=difficulty==='Fácil'?7:difficulty==='Difícil'?25:14;
+  return generate('fuga-variant-v2-'+seed,configForCount(Math.min(LEVEL_COUNT+2,base+round-1)));
 }

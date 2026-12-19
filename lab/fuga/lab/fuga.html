@@ -2,103 +2,99 @@
 <html lang="es-MX">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
-  <meta name="description" content="FUGA: un rompecabezas de flechas. Despeja el laberinto a tu ritmo, sin anuncios.">
+  <meta name="description" content="FUGA: un rompecabezas de flechas y trayectorias.">
   <meta name="theme-color" content="#FAF9F6">
-  <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga.html">
-  <link rel="icon" href="../public/assets/favicon.ico" sizes="any">
+  <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
+  <link rel="icon" href="../../../public/assets/favicon.ico" sizes="any">
   <meta property="og:title" content="FUGA · Carlos Adolfo Gutiérrez Vidal">
   <meta property="og:description" content="Un rompecabezas de flechas y trayectorias. Despeja el tablero, a tu ritmo.">
-  <meta property="og:url" content="https://www.gutierrezvidal.com/lab/fuga.html">
+  <meta property="og:url" content="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
-  <link rel="stylesheet" href="../src/css/site-v2.2.css">
-  <link rel="stylesheet" href="fuga/style.css">
+  <link rel="stylesheet" href="fuga/style.css?v=2">
 </head>
-<body data-root="../">
-  <div data-site-header></div>
-  <main class="page fuga-page" id="contenido">
-    <header class="fuga-header">
-      <a class="fuga-back" href="../sistema.html">← Sistema</a>
-      <h1 class="page-title">FUGA<span aria-hidden="true">.</span></h1>
-      <p class="page-deck" id="fuga-rule">Toca cualquier parte de una flecha para retirarla. Si otra bloquea su salida, tendrás que despejar el camino primero.</p>
+<body>
+  <main class="fuga" id="fuga" aria-labelledby="game-title">
+    <header class="fuga-top">
+      <div class="fuga-identity">
+        <a class="fuga-back" href="../../../sistema.html" aria-label="Volver a Sistema">←</a>
+        <h1 id="game-title">FUGA<span aria-hidden="true">.</span></h1>
+      </div>
+      <div class="fuga-levelbar">
+        <h2 id="level-title">Nivel 1</h2>
+        <span id="remaining" aria-label="Flechas por retirar">3 flechas</span>
+      </div>
+      <button type="button" id="menu" aria-label="Opciones" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
     </header>
-    <article class="fuga" id="fuga" aria-labelledby="game-title">
-      <h2 class="sr-only" id="game-title">Rompecabezas FUGA</h2>
-      <div class="fuga-top">
-        <div class="fuga-modes" role="group" aria-label="Modo de juego">
-          <button type="button" data-mode="classic" aria-pressed="true">Niveles</button>
-          <button type="button" data-mode="daily" aria-pressed="false">Diario</button>
-          <button type="button" data-mode="free" aria-pressed="false">Infinito</button>
+
+    <section class="fuga-stage" aria-label="Tablero">
+      <p class="sr-only" id="fuga-rule">Toca cualquier parte de una flecha. Sólo puede salir si ninguna otra obstruye su trayectoria hacia el borde.</p>
+      <div class="fuga-board-scroll" id="board-scroll">
+        <div class="fuga-board" id="board" aria-label="Laberinto de flechas" aria-describedby="fuga-rule">
+          <div class="fuga-cells" id="cells"></div>
+          <svg class="fuga-art" aria-hidden="true" focusable="false" id="art" xmlns="http://www.w3.org/2000/svg"></svg>
         </div>
-        <details class="fuga-settings">
-          <summary>Accesibilidad</summary>
-          <div class="fuga-options">
-            <button type="button" id="contrast" aria-pressed="false">Fondo oscuro</button>
-            <button type="button" id="large" aria-pressed="false">Tamaño grande</button>
-            <button type="button" id="motion" aria-pressed="false">Sin animaciones</button>
-          </div>
-        </details>
       </div>
-      <div class="fuga-layout">
-        <section class="fuga-stage" aria-label="Tablero">
-          <div class="fuga-levelbar">
-            <div>
-              <p class="fuga-label" id="mode-label">Niveles</p>
-              <h3 id="level-title">Nivel 1</h3>
-            </div>
-            <div class="fuga-count">
-              <span id="remaining" aria-label="Flechas por retirar">3 flechas</span>
-              <progress id="progress" value="0" max="3" aria-label="Flechas retiradas"></progress>
-            </div>
-          </div>
-          <div class="fuga-board-scroll" id="board-scroll">
-            <div class="fuga-board" id="board" aria-label="Laberinto de flechas" aria-describedby="fuga-rule">
-              <div class="fuga-cells" id="cells"></div>
-              <svg class="fuga-art" aria-hidden="true" focusable="false" id="art" xmlns="http://www.w3.org/2000/svg"></svg>
-            </div>
-          </div>
-          <p class="fuga-status" id="status" role="status" aria-live="polite" aria-atomic="true">Retira las flechas que tienen libre su salida.</p>
-          <div id="win" class="fuga-win" hidden>
-            <strong>Tablero despejado.</strong>
-            <button type="button" id="advance">Siguiente nivel →</button>
-          </div>
-        </section>
-        <aside class="fuga-controls" aria-label="Controles del juego">
-          <div class="fuga-control-heading">
-            <h3>Juega a tu ritmo</h3>
-            <p>Sin reloj, sin vidas, sin anuncios.</p>
-          </div>
-          <div class="fuga-selector" id="level-selector">
-            <label for="level">Elegir nivel</label>
-            <select id="level"></select>
-          </div>
-          <div class="fuga-selector" id="free-selector" hidden>
-            <label for="difficulty">Dificultad</label>
-            <select id="difficulty">
-              <option>Fácil</option><option selected>Normal</option><option>Difícil</option>
-            </select>
-            <button type="button" id="new-puzzle">Nuevo laberinto</button>
-          </div>
-          <div class="fuga-actions">
-            <button type="button" id="hint">Pista</button>
-            <button type="button" id="undo" disabled>Deshacer</button>
-            <button type="button" id="reset">Reiniciar</button>
-          </div>
-          <details class="fuga-list">
-            <summary>Jugar por lista</summary>
-            <p>Elige una flecha por su número, ubicación y dirección. También puedes navegar por el tablero con Tab y activar con Enter o espacio.</p>
-            <div id="piece-list" class="fuga-piece-list"></div>
-          </details>
-          <p class="fuga-note">Tu progreso y tus preferencias se guardan en este dispositivo. No necesitas crear una cuenta.</p>
-        </aside>
+      <div id="win" class="fuga-win" hidden>
+        <strong>Tablero despejado.</strong>
+        <button type="button" id="advance">Siguiente nivel →</button>
       </div>
-      <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
-    </article>
+    </section>
+
+    <footer class="fuga-bottom">
+      <p class="fuga-status" id="status" role="status" aria-live="polite" aria-atomic="true">Retira las flechas con salida libre.</p>
+      <div class="fuga-actions" aria-label="Controles del juego">
+        <button type="button" id="hint">Pista</button>
+        <button type="button" id="undo" disabled>Deshacer</button>
+        <button type="button" id="reset">Reiniciar</button>
+      </div>
+    </footer>
+
+    <dialog class="fuga-menu" id="options" aria-labelledby="options-title">
+      <div class="fuga-menu-head">
+        <h2 id="options-title">Opciones</h2>
+        <button type="button" id="close-menu" aria-label="Cerrar opciones">×</button>
+      </div>
+      <div class="fuga-modes" role="group" aria-label="Modo de juego">
+        <button type="button" data-mode="classic" aria-pressed="true">Niveles</button>
+        <button type="button" data-mode="daily" aria-pressed="false">Diario</button>
+        <button type="button" data-mode="free" aria-pressed="false">Infinito</button>
+      </div>
+      <div class="fuga-selector" id="level-selector">
+        <label for="level">Elegir nivel</label>
+        <select id="level"></select>
+      </div>
+      <div class="fuga-selector" id="free-selector" hidden>
+        <label for="difficulty">Dificultad inicial</label>
+        <select id="difficulty"><option>Fácil</option><option selected>Normal</option><option>Difícil</option></select>
+        <button type="button" id="new-puzzle">Nuevo laberinto</button>
+      </div>
+      <details class="fuga-settings">
+        <summary>Accesibilidad</summary>
+        <div class="fuga-options">
+          <button type="button" id="contrast" aria-pressed="false">Fondo oscuro</button>
+          <button type="button" id="large" aria-pressed="false">Trazos gruesos</button>
+          <button type="button" id="motion" aria-pressed="false">Sin animaciones</button>
+        </div>
+      </details>
+      <details class="fuga-list">
+        <summary>Jugar por lista</summary>
+        <p>Elige una flecha por su dirección y la ubicación de su punta. Desde el tablero también puedes jugar con Tab y Enter.</p>
+        <p id="list-status" role="status" aria-live="polite"></p>
+        <div id="piece-list" class="fuga-piece-list"></div>
+      </details>
+      <details>
+        <summary>Cómo jugar</summary>
+        <p>Toca cualquier parte de una flecha para retirarla. Si otra bloquea su salida, despeja primero el camino. Cada nivel suma una flecha.</p>
+        <p>Tu avance se guarda en este dispositivo.</p>
+      </details>
+    </dialog>
+    <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
-  <div data-site-footer></div>
-  <script src="../src/js/site-shell-v2.1.js"></script>
-  <script type="module" src="fuga/game.mjs"></script>
+  <script type="module" src="fuga/game.mjs?v=2"></script>
 </body>
 </html>
