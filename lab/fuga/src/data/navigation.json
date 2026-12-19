@@ -1,0 +1,220 @@
+[
+  {
+    "label": "Inicio",
+    "url": "index.html"
+  },
+  {
+    "label": "Obra",
+    "children": [
+      {
+        "label": "Escritura",
+        "url": "escritura.html",
+        "children": [
+          {
+            "label": "Omisiones",
+            "url": "obra/escritura/omisiones.html"
+          },
+          {
+            "label": "Sonetos",
+            "url": "obra/escritura/sonetos.html"
+          },
+          {
+            "label": "Bordos",
+            "url": "obra/escritura/bordos.html"
+          },
+          {
+            "label": "Perlas",
+            "url": "obra/escritura/perlas.html"
+          },
+          {
+            "label": "Pausas",
+            "url": "obra/escritura/pausas.html"
+          },
+          {
+            "label": "Meridianos / Divergencias",
+            "url": "obra/escritura/meridianos-divergencias.html"
+          },
+          {
+            "label": "Endechas",
+            "url": "obra/escritura/endechas.html"
+          },
+          {
+            "label": "Toros",
+            "url": "obra/escritura/toros.html"
+          },
+          {
+            "label": "Berlín 77 y otros relatos",
+            "url": "obra/escritura/berlin-77-y-otros-relatos.html"
+          },
+          {
+            "label": "Befas",
+            "url": "obra/escritura/befas.html"
+          },
+          {
+            "label": "Nortes",
+            "url": "obra/escritura/nortes.html"
+          },
+          {
+            "label": "Sarcófagos",
+            "url": "obra/escritura/sarcofagos.html"
+          }
+        ]
+      },
+      {
+        "label": "Sonido",
+        "url": "sonido.html",
+        "children": [
+          {
+            "label": "Inside My Mother’s Heart",
+            "url": "obra/sonido/inside-my-mothers-heart.html"
+          },
+          {
+            "label": "Love Wasn’t There",
+            "url": "obra/sonido/love-wasnt-there.html"
+          },
+          {
+            "label": "On Birds’ Beliefs",
+            "url": "obra/sonido/on-birds-beliefs.html"
+          },
+          {
+            "label": "According to Boulevard Signs",
+            "url": "obra/sonido/according-to-boulevard-signs.html"
+          },
+          {
+            "label": "In a Scratch",
+            "url": "obra/sonido/in-a-scratch.html"
+          },
+          {
+            "label": "From The Tourist Point Of View",
+            "url": "obra/sonido/from-the-tourist-point-of-view.html"
+          },
+          {
+            "label": "On Particular Combinations. Unreleased Tracks 2006-2010",
+            "url": "obra/sonido/on-particular-combinations-unreleased-tracks-2006-2010.html"
+          },
+          {
+            "label": "Concise Accents, Discreet Deceptions. Selected Tracks 2006-2010",
+            "url": "obra/sonido/concise-accents-discreet-deceptions-selected-tracks-2006-2010.html"
+          },
+          {
+            "label": "Since the Lack of Love",
+            "url": "obra/sonido/since-the-lack-of-love.html"
+          },
+          {
+            "label": "Rational Choice",
+            "url": "obra/sonido/rational-choice.html"
+          },
+          {
+            "label": "When the Music’s Sober",
+            "url": "obra/sonido/when-the-musics-sober.html"
+          },
+          {
+            "label": "Best in Peace",
+            "url": "obra/sonido/best-in-peace.html"
+          },
+          {
+            "label": "Harmony Road",
+            "url": "obra/sonido/harmony-road.html"
+          }
+        ]
+      },
+      {
+        "label": "Materia",
+        "url": "materia.html",
+        "children": [
+          {
+            "label": "Joyas",
+            "url": "https://www.agrossdomesticproduct.com/"
+          }
+        ]
+      },
+      {
+        "label": "Imágenes",
+        "url": "imagenes.html"
+      }
+    ]
+  },
+  {
+    "label": "Sistema",
+    "url": "sistema.html",
+    "children": [
+      {
+        "label": "Cursos",
+        "url": "https://carlosgvidal.thinkific.com/courses/joyeria-masculina"
+      },
+      {
+        "label": "Polis",
+        "url": "lab/polis.html"
+      },
+      {
+        "label": "Limes",
+        "url": "lab/limes.html"
+      },
+      {
+        "label": "Berlín 77 (1997-2027)",
+        "url": "lab/berlin-77-1997-2027.html"
+      },
+      {
+        "label": "FUGA",
+        "url": "lab/fuga.html"
+      }
+    ]
+  },
+  {
+    "label": "Perfil",
+    "url": "perfil.html",
+    "children": [
+      {
+        "label": "Libros",
+        "url": "https://www.amazon.com/-/es/stores/author/B001JWSNZC"
+      },
+      {
+        "label": "Blog",
+        "url": "blog.html",
+        "children": [
+          {
+            "label": "Fragmentos para una elegía interrumpida",
+            "url": "blog/fragmentos-para-una-elegia-interrumpida.html"
+          },
+          {
+            "label": "De la península como un archivo vivo",
+            "url": "blog/de-la-peninsula-como-un-archivo-vivo.html"
+          },
+          {
+            "label": "El cuerpo como contrapunto. Sobre El sentimiento del tiempo, de Lola Lince",
+            "url": "blog/el-cuerpo-como-contrapunto-sobre-el-sentimiento-del-tiempo-de-lola-lince.html"
+          }
+        ]
+      },
+      {
+        "label": "Podcast",
+        "url": "podcast.html"
+      },
+      {
+        "label": "Contacto",
+        "url": "contacto.html"
+      }
+    ]
+  },
+  {
+    "label": "Enlaces",
+    "children": [
+      {
+        "label": "Enciclopedia de la Literatura en México",
+        "url": "http://www.elem.mx/autor/datos/1676"
+      },
+      {
+        "label": "The Library of Congress",
+        "url": "https://id.loc.gov/authorities/names/n93118673.html"
+      },
+      {
+        "label": "Arizona State University",
+        "url": "https://keep.lib.asu.edu/items/149713"
+      },
+      {
+        "label": "ResearchGate",
+        "url": "https://www.researchgate.net/profile/Carlos-Adolfo-Gutierrez-Vidal"
+      }
+    ]
+  }
+]

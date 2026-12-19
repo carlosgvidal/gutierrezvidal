@@ -1,0 +1,10 @@
+{
+  "name": "gutierrezvidal-site",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tests/project.test.mjs && node tests/fuga.test.mjs"
+  }
+}

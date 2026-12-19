@@ -1,0 +1,605 @@
+--- /dev/null
++++ b/lab/fuga.html
+@@ -0,0 +1,104 @@
++<!doctype html>
++<html lang="es-MX">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
++  <meta name="description" content="FUGA: un rompecabezas de flechas. Despeja el laberinto a tu ritmo, sin anuncios.">
++  <meta name="theme-color" content="#FAF9F6">
++  <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga.html">
++  <link rel="icon" href="../public/assets/favicon.ico" sizes="any">
++  <meta property="og:title" content="FUGA · Carlos Adolfo Gutiérrez Vidal">
++  <meta property="og:description" content="Un rompecabezas de flechas y trayectorias. Despeja el tablero, a tu ritmo.">
++  <meta property="og:url" content="https://www.gutierrezvidal.com/lab/fuga.html">
++  <meta property="og:type" content="website">
++  <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
++  <link rel="stylesheet" href="../src/css/site-v2.2.css">
++  <link rel="stylesheet" href="fuga/style.css">
++</head>
++<body data-root="../">
++  <div data-site-header></div>
++  <main class="page fuga-page" id="contenido">
++    <header class="fuga-header">
++      <a class="fuga-back" href="../sistema.html">← Sistema</a>
++      <h1 class="page-title">FUGA<span aria-hidden="true">.</span></h1>
++      <p class="page-deck" id="fuga-rule">Toca cualquier parte de una flecha para retirarla. Si otra bloquea su salida, tendrás que despejar el camino primero.</p>
++    </header>
++    <article class="fuga" id="fuga" aria-labelledby="game-title">
++      <h2 class="sr-only" id="game-title">Rompecabezas FUGA</h2>
++      <div class="fuga-top">
++        <div class="fuga-modes" role="group" aria-label="Modo de juego">
++          <button type="button" data-mode="classic" aria-pressed="true">Niveles</button>
++          <button type="button" data-mode="daily" aria-pressed="false">Diario</button>
++          <button type="button" data-mode="free" aria-pressed="false">Infinito</button>
++        </div>
++        <details class="fuga-settings">
++          <summary>Accesibilidad</summary>
++          <div class="fuga-options">
++            <button type="button" id="contrast" aria-pressed="false">Fondo oscuro</button>
++            <button type="button" id="large" aria-pressed="false">Tamaño grande</button>
++            <button type="button" id="motion" aria-pressed="false">Sin animaciones</button>
++          </div>
++        </details>
++      </div>
++      <div class="fuga-layout">
++        <section class="fuga-stage" aria-label="Tablero">
++          <div class="fuga-levelbar">
++            <div>
++              <p class="fuga-label" id="mode-label">Niveles</p>
++              <h3 id="level-title">Nivel 1</h3>
++            </div>
++            <div class="fuga-count">
++              <span id="remaining" aria-label="Flechas por retirar">3 flechas</span>
++              <progress id="progress" value="0" max="3" aria-label="Flechas retiradas"></progress>
++            </div>
++          </div>
++          <div class="fuga-board-scroll" id="board-scroll">
++            <div class="fuga-board" id="board" aria-label="Laberinto de flechas" aria-describedby="fuga-rule">
++              <div class="fuga-cells" id="cells"></div>
++              <svg class="fuga-art" aria-hidden="true" focusable="false" id="art" xmlns="http://www.w3.org/2000/svg"></svg>
++            </div>
++          </div>
++          <p class="fuga-status" id="status" role="status" aria-live="polite" aria-atomic="true">Retira las flechas que tienen libre su salida.</p>
++          <div id="win" class="fuga-win" hidden>
++            <strong>Tablero despejado.</strong>
++            <button type="button" id="advance">Siguiente nivel →</button>
++          </div>
++        </section>
++        <aside class="fuga-controls" aria-label="Controles del juego">
++          <div class="fuga-control-heading">
++            <h3>Juega a tu ritmo</h3>
++            <p>Sin reloj, sin vidas, sin anuncios.</p>
++          </div>
++          <div class="fuga-selector" id="level-selector">
++            <label for="level">Elegir nivel</label>
++            <select id="level"></select>
++          </div>
++          <div class="fuga-selector" id="free-selector" hidden>
++            <label for="difficulty">Dificultad</label>
++            <select id="difficulty">
++              <option>Fácil</option><option selected>Normal</option><option>Difícil</option>
++            </select>
++            <button type="button" id="new-puzzle">Nuevo laberinto</button>
++          </div>
++          <div class="fuga-actions">
++            <button type="button" id="hint">Pista</button>
++            <button type="button" id="undo" disabled>Deshacer</button>
++            <button type="button" id="reset">Reiniciar</button>
++          </div>
++          <details class="fuga-list">
++            <summary>Jugar por lista</summary>
++            <p>Elige una flecha por su número, ubicación y dirección. También puedes navegar por el tablero con Tab y activar con Enter o espacio.</p>
++            <div id="piece-list" class="fuga-piece-list"></div>
++          </details>
++          <p class="fuga-note">Tu progreso y tus preferencias se guardan en este dispositivo. No necesitas crear una cuenta.</p>
++        </aside>
++      </div>
++      <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
++    </article>
++  </main>
++  <div data-site-footer></div>
++  <script src="../src/js/site-shell-v2.1.js"></script>
++  <script type="module" src="fuga/game.mjs"></script>
++</body>
++</html>
+--- /dev/null
++++ b/lab/fuga/engine.mjs
+@@ -0,0 +1,120 @@
++/** FUGA: non-overlapping, orthogonal arrows with a clear-ray removal rule. */
++export const DIRECTIONS = [
++  {x:1,y:0,name:'derecha',symbol:'→'},
++  {x:0,y:1,name:'abajo',symbol:'↓'},
++  {x:-1,y:0,name:'izquierda',symbol:'←'},
++  {x:0,y:-1,name:'arriba',symbol:'↑'}
++];
++const key = (x,y) => x+','+y;
++const inside = (x,y,n) => x>=0 && y>=0 && x<n && y<n;
++export function direction(piece) {
++  const a=piece.cells.at(-2), b=piece.cells.at(-1);
++  return DIRECTIONS.find(d=>d.x===b[0]-a[0] && d.y===b[1]-a[1]);
++}
++export function ray(piece,n) {
++  const d=direction(piece), [hx,hy]=piece.cells.at(-1), result=[];
++  for(let x=hx+d.x,y=hy+d.y;inside(x,y,n);x+=d.x,y+=d.y) result.push([x,y]);
++  return result;
++}
++export function occupied(pieces) {
++  const map=new Map();
++  for(const p of pieces) for(const [x,y] of p.cells) map.set(key(x,y),p.id);
++  return map;
++}
++export function blocker(piece,pieces,n) {
++  const map=occupied(pieces);
++  for(const [x,y] of ray(piece,n)) {
++    const id=map.get(key(x,y));
++    if(id!==undefined) return id;
++  }
++  return null;
++}
++export function solve(board) {
++  let remaining=board.pieces.slice(), order=[];
++  while(remaining.length) {
++    const p=remaining.find(p=>blocker(p,remaining,board.n)===null);
++    if(!p) return null;
++    order.push(p.id);
++    remaining=remaining.filter(q=>q.id!==p.id);
++  }
++  return order;
++}
++function random(seed) {
++  let h=2166136261;
++  for(const c of String(seed)) h=Math.imul(h^c.charCodeAt(0),16777619);
++  return ()=>{ h=(h+0x6D2B79F5)|0; let t=Math.imul(h^(h>>>15),1|h); t^=t+Math.imul(t^(t>>>7),61|t); return ((t^(t>>>14))>>>0)/4294967296; };
++}
++const pick=(a,r)=>a[Math.floor(r()*a.length)];
++export const LEVEL_COUNT=60;
++export function levelConfig(level) {
++  if(level<=4) return {n:4,target:level+2,maxLength:3};
++  if(level<=14) return {n:5,target:7+Math.floor((level-5)/4),maxLength:4};
++  if(level<=32) return {n:6,target:10+Math.floor((level-15)/6),maxLength:5};
++  if(level<=48) return {n:7,target:14+Math.floor((level-33)/6),maxLength:6};
++  return {n:8,target:17+Math.floor((level-49)/4),maxLength:7};
++}
++export function tutorial() {
++  return {n:4,pieces:[
++    {id:1,cells:[[0,1],[1,1]]},
++    {id:2,cells:[[2,2],[2,1],[2,0]]},
++    {id:3,cells:[[3,3],[2,3],[1,3]]}
++  ]};
++}
++/** Build in reverse solution order: every newly placed arrow has a clear exit.
++ * Favor new arrows that obstruct existing exit rays to produce interdependence. */
++export function generate(seed,config) {
++  const {n,target,maxLength}=config, r=random(seed);
++  let bestBoard=null,bestRank=-Infinity;
++  for(let build=0;build<5;build++) {
++    const pieces=[], used=new Map();
++    while(pieces.length<target) {
++      const oldRays=pieces.map(p=>new Set(ray(p,n).map(c=>key(...c))));
++      const alreadyBlocked=pieces.map(p=>blocker(p,pieces,n)!==null);
++      let best=null, bestScore=-Infinity;
++      for(let sample=0;sample<160;sample++) {
++        const hx=Math.floor(r()*n),hy=Math.floor(r()*n), d=pick(DIRECTIONS,r);
++        const px=hx-d.x,py=hy-d.y;
++        if(!inside(px,py,n)||used.has(key(hx,hy))||used.has(key(px,py))) continue;
++        const cells=[[hx,hy],[px,py]], local=new Set(cells.map(c=>key(...c)));
++        const forbidden=new Set();
++        let clear=true;
++        for(let x=hx+d.x,y=hy+d.y;inside(x,y,n);x+=d.x,y+=d.y) {
++          const k=key(x,y); forbidden.add(k);
++          if(used.has(k)){clear=false;break;}
++        }
++        if(!clear) continue;
++        const desired=2+Math.floor(r()*Math.max(1,maxLength-1));
++        for(let l=2;l<desired;l++) {
++          const [x,y]=cells.at(-1);
++          const options=DIRECTIONS.map(t=>[x+t.x,y+t.y]).filter(([a,b])=>inside(a,b,n)&&!used.has(key(a,b))&&!local.has(key(a,b))&&!forbidden.has(key(a,b)));
++          if(!options.length) break;
++          const next=pick(options,r); cells.push(next); local.add(key(...next));
++        }
++        const blocks=oldRays.filter(set=>cells.some(c=>set.has(key(...c)))).length;
++        const newBlocks=oldRays.filter((set,i)=>!alreadyBlocked[i]&&cells.some(c=>set.has(key(...c)))).length;
++        let turns=0;
++        for(let i=2;i<cells.length;i++) if(cells[i][0]!==cells[i-2][0]&&cells[i][1]!==cells[i-2][1]) turns++;
++        const score=newBlocks*9+blocks*2+turns*0.6+cells.length*0.25+r()*3;
++        if(score>bestScore){bestScore=score;best={id:pieces.length+1,cells:cells.reverse()};}
++      }
++      if(!best) break;
++      pieces.push(best);
++      for(const [x,y] of best.cells) used.set(key(x,y),best.id);
++    }
++    const blocked=pieces.filter(p=>blocker(p,pieces,n)!==null).length;
++    const rank=pieces.length*12+blocked*4+used.size*.12;
++    if(rank>bestRank){bestRank=rank;bestBoard={n,pieces};}
++    if(pieces.length===target&&blocked>=Math.ceil(target*.6)) break;
++  }
++  // Stable labels follow reading order, not the hidden solution.
++  bestBoard.pieces.sort((a,b)=>a.cells.at(-1)[1]-b.cells.at(-1)[1]||a.cells.at(-1)[0]-b.cells.at(-1)[0]);
++  bestBoard.pieces.forEach((p,i)=>p.id=i+1);
++  return bestBoard;
++}
++export function classic(level) {
++  return level===1?tutorial():generate('fuga-classic-v1-'+level,levelConfig(level));
++}
++export function variant(seed,difficulty) {
++  const config=difficulty==='Fácil'?{n:5,target:7,maxLength:4}:difficulty==='Difícil'?{n:8,target:19,maxLength:7}:{n:6,target:11,maxLength:5};
++  return generate('fuga-variant-v1-'+seed,config);
++}
+--- /dev/null
++++ b/lab/fuga/game.mjs
+@@ -0,0 +1,189 @@
++import {classic,variant,direction,blocker,LEVEL_COUNT} from './engine.mjs';
++const $=id=>document.getElementById(id);
++const root=$('fuga'), cells=$('cells'), art=$('art'), status=$('status'), list=$('piece-list');
++const KEY='gv-fuga-v1';
++const defaults={mode:'classic',level:1,difficulty:'Normal',freeSeed:1,dark:false,large:false,still:false,plays:{},completed:[]};
++function load(){
++  try {const s=JSON.parse(localStorage.getItem(KEY)||'null');return s&&typeof s==='object'?{...defaults,...s}:JSON.parse(JSON.stringify(defaults));}
++  catch {return JSON.parse(JSON.stringify(defaults));}
++}
++let state=load();
++if(!['classic','daily','free'].includes(state.mode))state.mode='classic';
++if(!Number.isInteger(state.level)||state.level<1||state.level>LEVEL_COUNT)state.level=1;
++if(!['Fácil','Normal','Difícil'].includes(state.difficulty))state.difficulty='Normal';
++if(!Number.isInteger(state.freeSeed)||state.freeSeed<1)state.freeSeed=1;
++if(!state.plays||typeof state.plays!=='object')state.plays={};
++if(!Array.isArray(state.completed))state.completed=[];
++let board,removed=[],playKey,marked=null,markRay=false;
++function save(){
++  state.plays[playKey]=removed.slice();
++  try {localStorage.setItem(KEY,JSON.stringify(state));} catch {}
++}
++const dateKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
++const active=()=>board.pieces.filter(p=>!removed.includes(p.id));
++const point=([x,y])=>[x*64+32,y*64+32];
++const line=points=>points.map((p,i)=>(i?'L':'M')+p.join(' ')).join(' ');
++function svg(tag,attrs={},content){
++  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
++  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
++  if(content!==undefined)el.textContent=content;
++  return el;
++}
++function describe(p){
++  const [x,y]=p.cells.at(-1),d=direction(p);
++  return 'Flecha '+p.id+', hacia '+d.name+'. Punta: fila '+(y+1)+', columna '+(x+1)+'. Trayectoria desde el inicio: '+p.cells.map(([cx,cy])=>'fila '+(cy+1)+', columna '+(cx+1)).join('; ')+'.';
++}
++function applySettings(){
++  for(const [name,cls,prop] of [['contrast','is-dark','dark'],['large','is-large','large'],['motion','is-still','still']]){
++    root.classList.toggle(cls,!!state[prop]);$(name).setAttribute('aria-pressed',String(!!state[prop]));
++  }
++}
++function updateChoices(){
++  const select=$('level');
++  select.replaceChildren(...Array.from({length:LEVEL_COUNT},(_,i)=>{
++    const option=document.createElement('option');option.value=i+1;
++    option.textContent='Nivel '+(i+1)+(state.completed.includes(i+1)?' · resuelto':'');return option;
++  }));
++  select.value=state.level;
++  $('difficulty').value=state.difficulty;
++  for(const b of root.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
++  $('level-selector').hidden=state.mode!=='classic';
++  $('free-selector').hidden=state.mode!=='free';
++  $('mode-label').textContent=({classic:'Niveles',daily:'Reto diario',free:'Infinito'})[state.mode];
++  $('level-title').textContent=state.mode==='classic'?'Nivel '+state.level:state.mode==='daily'?new Intl.DateTimeFormat('es-MX',{dateStyle:'medium'}).format(new Date()):'Laberinto '+state.freeSeed;
++  $('advance').textContent=state.mode==='classic'&&state.level<LEVEL_COUNT?'Siguiente nivel →':state.mode==='daily'?'Jugar nivel clásico': 'Nuevo laberinto →';
++}
++function loadBoard(message){
++  if(state.mode==='classic'){playKey='classic-'+state.level;board=classic(state.level);}
++  else if(state.mode==='daily'){playKey='daily-'+dateKey();board=variant(playKey,'Normal');}
++  else {playKey='free-'+state.difficulty+'-'+state.freeSeed;board=variant(playKey,state.difficulty);}
++  const saved=state.plays[playKey];removed=[];
++  if(Array.isArray(saved)){
++    for(const id of saved){
++      const p=active().find(p=>p.id===id);
++      if(p&&blocker(p,active(),board.n)===null)removed.push(id);
++      else break;
++    }
++  }
++  marked=null;markRay=false;
++  updateChoices();render();
++  status.textContent=message||(!active().length?'Tablero despejado.':'Busca una flecha con la salida libre.');
++  save();
++}
++function drawPiece(p){
++  const d=direction(p),points=p.cells.map(point),head=points.at(-1),tail=points[0];
++  const end=[head[0]+d.x*12,head[1]+d.y*12];
++  const g=svg('g',{'data-arrow':p.id,class:'fuga-piece'+(marked===p.id?' is-marked':'')});
++  if(marked===p.id&&markRay){
++    const length=64*board.n;
++    const rayEnd=[end[0]+d.x*length,end[1]+d.y*length];
++    g.append(svg('path',{d:line([end,rayEnd]),class:'fuga-ray'}));
++  }
++  g.append(svg('path',{d:line([...points.slice(0,-1),end]),class:'fuga-stroke'}));
++  const back=[end[0]-d.x*14,end[1]-d.y*14],a=[back[0]+d.y*12,back[1]-d.x*12],b=[back[0]-d.y*12,back[1]+d.x*12];
++  g.append(svg('path',{d:line([a,end,b]),class:'fuga-tip'}));
++  g.append(svg('circle',{cx:tail[0],cy:tail[1],r:16,class:'fuga-tail'}));
++  g.append(svg('text',{x:tail[0],y:tail[1],class:'fuga-id'},p.id));
++  return g;
++}
++function render(focus){
++  const pieces=active(), occupied=new Map();
++  for(const p of pieces)p.cells.forEach((c,i)=>occupied.set(c.join(','),{p,head:i===p.cells.length-1}));
++  $('board').style.setProperty('--n',board.n);
++  art.setAttribute('viewBox','0 0 '+(board.n*64)+' '+(board.n*64));
++  cells.replaceChildren();art.replaceChildren();list.replaceChildren();
++  for(let y=0;y<board.n;y++)for(let x=0;x<board.n;x++){
++    const el=document.createElement('div');el.className='fuga-cell';
++    const found=occupied.get(x+','+y);
++    if(found){
++      el.dataset.piece=found.p.id;
++      if(found.head){
++        const b=document.createElement('button');b.type='button';b.className='fuga-head';b.dataset.id=found.p.id;b.setAttribute('aria-label',describe(found.p));
++        el.append(b);
++      }
++    }
++    cells.append(el);
++  }
++  for(const p of pieces){
++    art.append(drawPiece(p));
++    const b=document.createElement('button');b.type='button';b.dataset.id=p.id;
++    b.textContent=p.id+' '+direction(p).symbol+' · '+direction(p).name+' · fila '+(p.cells.at(-1)[1]+1)+', columna '+(p.cells.at(-1)[0]+1);
++    b.setAttribute('aria-label',describe(p));
++    if(marked===p.id)b.classList.add('is-marked');
++    list.append(b);
++  }
++  $('remaining').textContent=pieces.length+' '+(pieces.length===1?'flecha':'flechas');
++  $('progress').max=board.pieces.length;$('progress').value=removed.length;
++  $('undo').disabled=!removed.length;$('hint').disabled=!pieces.length;$('reset').disabled=!removed.length;
++  $('win').hidden=pieces.length!==0;
++  if(focus){
++    const candidates=focus.kind==='list'?[...list.querySelectorAll('button')]:[...cells.querySelectorAll('button')];
++    const next=candidates.find(b=>Number(b.dataset.id)===focus.id)||candidates.find(b=>Number(b.dataset.id)>focus.id)||candidates[0];
++    if(next)next.focus({preventScroll:true});else if(!pieces.length)$('advance').focus({preventScroll:true});
++  }
++}
++function updateMark(id,showRay){
++  marked=id;markRay=showRay;
++  art.replaceChildren(...active().map(drawPiece));
++  for(const b of list.querySelectorAll('button'))b.classList.toggle('is-marked',Number(b.dataset.id)===id);
++}
++function remove(id,focus){
++  const pieces=active(),p=pieces.find(p=>p.id===id);
++  if(!p)return;
++  const blocked=blocker(p,pieces,board.n);
++  if(blocked!==null){
++    updateMark(id,true);
++    status.textContent='La flecha '+id+' está bloqueada por la '+blocked+'. Prueba con otra.';
++    return;
++  }
++  removed.push(id);marked=null;markRay=false;
++  const win=active().length===0;
++  if(win&&state.mode==='classic'&&!state.completed.includes(state.level))state.completed.push(state.level);
++  save();render(focus);
++  if(!state.still&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
++    const ghost=drawPiece(p),d=direction(p);
++    art.append(ghost);
++    if(typeof ghost.animate==='function'){
++    const animation=ghost.animate([{opacity:.8,transform:'translate(0,0)'},{opacity:0,transform:'translate('+d.x*22+'px,'+d.y*22+'px)'}],{duration:190,easing:'ease-out'});
++    animation.onfinish=()=>ghost.remove();
++    }else ghost.remove();
++  }
++  if(win){updateChoices();status.textContent='¡Tablero despejado!';}
++  else status.textContent='Flecha '+id+' retirada. '+active().length+' por retirar.';
++}
++cells.addEventListener('click',e=>{
++  const el=e.target.closest('[data-piece]');if(!el)return;
++  const id=Number(el.dataset.piece);
++  remove(id,e.detail===0?{kind:'board',id}:null);
++});
++list.addEventListener('click',e=>{
++  const b=e.target.closest('button[data-id]');if(!b)return;
++  const id=Number(b.dataset.id);remove(id,e.detail===0?{kind:'list',id}:null);
++});
++$('hint').addEventListener('click',()=>{
++  const pieces=active(),p=pieces.find(p=>blocker(p,pieces,board.n)===null);
++  if(!p)return;updateMark(p.id,true);
++  status.textContent='Pista: la flecha '+p.id+' tiene libre su salida hacia '+direction(p).name+'.';
++});
++$('undo').addEventListener('click',()=>{
++  if(!removed.length)return;
++  const id=removed.pop();marked=null;markRay=false;save();render();
++  status.textContent='Flecha '+id+' recuperada.';
++});
++$('reset').addEventListener('click',()=>{
++  removed=[];marked=null;markRay=false;save();render();
++  status.textContent='Laberinto reiniciado.';
++});
++$('level').addEventListener('change',e=>{state.level=Number(e.target.value);loadBoard();});
++$('difficulty').addEventListener('change',e=>{state.difficulty=e.target.value;loadBoard();});
++$('new-puzzle').addEventListener('click',()=>{state.freeSeed++;loadBoard('Nuevo laberinto.');});
++for(const b of root.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>{if(state.mode!==b.dataset.mode){state.mode=b.dataset.mode;loadBoard();}});
++for(const [id,prop] of [['contrast','dark'],['large','large'],['motion','still']])$(id).addEventListener('click',()=>{state[prop]=!state[prop];applySettings();save();});
++$('advance').addEventListener('click',()=>{
++  if(state.mode==='classic'&&state.level<LEVEL_COUNT)state.level++;
++  else if(state.mode==='daily')state.mode='classic';
++  else {state.mode='free';state.freeSeed++;}
++  loadBoard('Nuevo tablero. Busca una salida libre.');
++  const first=cells.querySelector('button');if(first)first.focus({preventScroll:true});
++});
++applySettings();loadBoard();
+--- /dev/null
++++ b/lab/fuga/style.css
+@@ -0,0 +1,91 @@
++.fuga-page { width:min(calc(100% - 24px),1180px); padding:clamp(20px,4vw,48px) 0 60px; }
++.fuga-header { margin:0 auto 24px; max-width:850px; text-align:center; }
++.fuga-back { display:inline-flex; align-items:center; min-height:44px; font-size:16px; text-decoration:underline; text-underline-offset:4px; }
++.fuga-header .page-title { font-size:clamp(52px,9vw,100px); letter-spacing:-.07em; line-height:1.04; margin:6px 0 16px; font-weight:700; }
++.fuga-header .page-deck { max-width:660px; margin:0 auto; font-size:clamp(18px,2.3vw,22px); line-height:1.45; color:#202020; }
++.fuga { --fg:#181818; --bg:#faf9f6; --board:#fff; --line:#595959; --muted:#454545; --accent:#005a74; --tint:#e0f2f6; --cell:48px; color:var(--fg); background:var(--bg); font:18px/1.45 Helvetica,Arial,sans-serif; border:1px solid var(--fg); padding:clamp(10px,2.3vw,28px); box-sizing:border-box; min-width:0; }
++.fuga.is-dark { --fg:#fff; --bg:#151515; --board:#080808; --line:#b9b9b9; --muted:#ddd; --accent:#9fe8ff; --tint:#123943; color-scheme:dark; }
++.fuga.is-large { --cell:66px; font-size:21px; }
++.fuga * { box-sizing:border-box; }
++.fuga [hidden] { display:none!important; }
++.fuga .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
++.fuga button,.fuga select,.fuga summary { min-height:52px; min-width:48px; font:inherit; font-weight:600; color:var(--fg); background:var(--board); border:1.5px solid var(--line); border-radius:6px; padding:9px 12px; cursor:pointer; touch-action:manipulation; }
++.fuga button:hover:not(:disabled),.fuga summary:hover { border-color:var(--fg); }
++.fuga button:focus-visible,.fuga select:focus-visible,.fuga summary:focus-visible,.fuga-back:focus-visible { outline:3px solid var(--accent,#005a74); outline-offset:3px; }
++.fuga button[aria-pressed="true"],.fuga #advance { color:var(--board); background:var(--fg); border-color:var(--fg); }
++.fuga button:disabled { cursor:default; opacity:.52; }
++.fuga-top { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; padding-bottom:20px; border-bottom:1px solid var(--line); }
++.fuga-modes { display:flex; flex:1 1 320px; gap:6px; max-width:470px; }
++.fuga-modes button { flex:1; }
++.fuga-settings { flex:0 1 auto; max-width:100%; }
++.fuga summary { display:list-item; list-style-position:inside; }
++.fuga-options { display:flex; flex-direction:column; gap:8px; padding:10px 0 0; }
++.fuga-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,315px); gap:clamp(16px,3vw,36px); align-items:start; padding-top:20px; }
++.fuga-stage,.fuga-controls { min-width:0; }
++.fuga-stage { width:100%; max-width:660px; justify-self:center; }
++.fuga-levelbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
++.fuga-label { font-size:.87em; font-weight:600; color:var(--muted); margin:0 0 2px; }
++.fuga h3 { font-size:1.45em; line-height:1.16; margin:0; font-weight:700; letter-spacing:-.025em; }
++.fuga-count { display:grid; justify-items:end; gap:4px; font-size:.96em; font-weight:600; }
++.fuga progress { display:block; appearance:none; border:none; width:108px; height:7px; background:var(--bg); border-radius:20px; overflow:hidden; border:1px solid var(--line); }
++.fuga progress::-webkit-progress-bar { background:var(--bg); }
++.fuga progress::-webkit-progress-value { background:var(--fg); }
++.fuga progress::-moz-progress-bar { background:var(--fg); }
++.fuga-board-scroll { overflow:auto; max-width:100%; border:1.5px solid var(--fg); border-radius:8px; background:var(--board); scrollbar-color:var(--line) var(--board); }
++.fuga-board { width:max(100%,calc(var(--n,4) * var(--cell))); max-width:none; aspect-ratio:1; position:relative; }
++.fuga-cells { display:grid; grid-template-columns:repeat(var(--n,4),minmax(0,1fr)); grid-template-rows:repeat(var(--n,4),minmax(0,1fr)); position:absolute; inset:0; }
++.fuga-cell { position:relative; display:grid; place-items:center; padding:0; }
++.fuga-cell::after { content:""; width:3px; height:3px; background:var(--line); border-radius:50%; opacity:.48; }
++.fuga-cell[data-piece] { cursor:pointer; touch-action:manipulation; }
++.fuga-cell[data-piece]::after { display:none; }
++.fuga button.fuga-head { position:absolute; inset:0; z-index:1; border:0; border-radius:4px; background:transparent; min-width:0; min-height:0; padding:0; touch-action:manipulation; }
++.fuga button.fuga-head:focus-visible { outline:3px solid var(--accent); outline-offset:-4px; background:var(--tint); }
++.fuga-art { position:absolute; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; color:var(--fg); overflow:hidden; }
++.fuga-stroke { fill:none; stroke:currentColor; stroke-width:7.8; stroke-linecap:round; stroke-linejoin:round; }
++.fuga-tip { fill:none; stroke:currentColor; stroke-width:7.8; stroke-linecap:round; stroke-linejoin:round; }
++.fuga-tail { stroke:currentColor; stroke-width:3; fill:var(--board); }
++.fuga-id { font:700 23px Helvetica,Arial,sans-serif; fill:currentColor; text-anchor:middle; dominant-baseline:central; }
++.fuga-piece.is-marked { color:var(--accent); }
++.fuga-piece.is-marked .fuga-stroke,.fuga-piece.is-marked .fuga-tip { stroke-width:10.5; }
++.fuga-piece.is-marked .fuga-tail { stroke-width:4.5; }
++.fuga-ray { stroke:var(--accent); stroke-width:4; stroke-linecap:round; stroke-dasharray:5 7; fill:none; }
++.fuga-status { min-height:3em; margin:14px 0 0; font-weight:600; color:var(--fg); }
++.fuga-win { background:var(--tint); border:1.5px solid var(--accent); border-radius:7px; padding:14px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
++.fuga-controls { border-left:1px solid var(--line); padding-left:clamp(12px,2vw,24px); display:grid; gap:18px; }
++.fuga-control-heading p,.fuga-note,.fuga-list p { color:var(--muted); margin:7px 0 0; font-size:.96em; }
++.fuga-selector { display:grid; gap:6px; }
++.fuga-selector label { font-weight:700; }
++.fuga-selector select { width:100%; }
++.fuga-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
++.fuga-actions #reset { grid-column:1/-1; }
++.fuga-list { min-width:0; }
++.fuga-list summary { width:100%; }
++.fuga-piece-list { display:grid; gap:7px; padding-top:12px; }
++.fuga-piece-list button { text-align:left; overflow-wrap:anywhere; }
++.fuga-piece-list button.is-marked { outline:3px dashed var(--accent); outline-offset:1px; }
++.fuga-note { border-top:1px solid var(--line); padding-top:13px; }
++.fuga-piece { transition:color .16s ease; }
++.fuga.is-still * { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
++@media (prefers-reduced-motion:reduce) { .fuga * { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
++@media (max-width:760px) {
++  .fuga-page { width:calc(100% - 12px); }
++  .fuga { padding:10px; }
++  .fuga-layout { grid-template-columns:minmax(0,1fr); gap:18px; }
++  .fuga-top { padding-bottom:12px; }
++  .fuga-modes { max-width:none; flex-basis:100%; }
++  .fuga-settings { width:100%; }
++  .fuga-options { flex-direction:row; flex-wrap:wrap; }
++  .fuga-options button { flex:1 1 130px; }
++  .fuga-controls { border-left:0; border-top:1px solid var(--line); padding:16px 0 0; }
++  .fuga-actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
++  .fuga-actions #reset { grid-column:auto; }
++  .fuga-actions button { padding-inline:4px; overflow-wrap:anywhere; }
++  .fuga-stage { max-width:640px; width:100%; margin-inline:auto; }
++}
++@media (forced-colors:active) {
++  .fuga { --fg:CanvasText; --bg:Canvas; --board:Canvas; --line:CanvasText; --accent:Highlight; --tint:Canvas; --muted:CanvasText; }
++  .fuga button[aria-pressed="true"] { border:3px solid Highlight; color:HighlightText; background:Highlight; }
++  .fuga-stroke,.fuga-tip,.fuga-tail { stroke:CanvasText; }
++  .fuga-tail { fill:Canvas; } .fuga-id { fill:CanvasText; }
++  .fuga-piece.is-marked .fuga-tail,.fuga-piece.is-marked .fuga-stroke,.fuga-piece.is-marked .fuga-tip { stroke:Highlight; }
++}
+--- /dev/null
++++ b/tests/fuga.test.mjs
+@@ -0,0 +1,40 @@
++import assert from 'node:assert/strict';
++import {classic,variant,blocker,solve,direction,ray,LEVEL_COUNT} from '../lab/fuga/engine.mjs';
++function validate(board) {
++  const seen=new Set();
++  assert.ok(board.pieces.length>=3);
++  for(const p of board.pieces) {
++    assert.ok(p.cells.length>=2);
++    assert.ok(direction(p));
++    for(const [i,c] of p.cells.entries()) {
++      assert.ok(c.every(v=>Number.isInteger(v)&&v>=0&&v<board.n));
++      assert.ok(!seen.has(c.join(',')));
++      seen.add(c.join(','));
++      if(i) assert.equal(Math.abs(c[0]-p.cells[i-1][0])+Math.abs(c[1]-p.cells[i-1][1]),1);
++      assert.ok(!ray(p,board.n).some(k=>k.join(',')===c.join(',')));
++    }
++  }
++  assert.equal(new Set(board.pieces.map(p=>p.id)).size,board.pieces.length);
++  const order=solve(board);
++  assert.equal(order?.length,board.pieces.length);
++  // Any valid removal leaves a solvable board (dependencies only disappear).
++  let pieces=board.pieces.slice();
++  for(const id of order) {
++    const p=pieces.find(p=>p.id===id);
++    assert.equal(blocker(p,pieces,board.n),null);
++    pieces=pieces.filter(p=>p.id!==id);
++  }
++}
++const start=classic(1);
++assert.equal(blocker(start.pieces[0],start.pieces,start.n),2);
++assert.equal(blocker(start.pieces[0],start.pieces.filter(p=>p.id!==2),start.n),null);
++const signatures=new Set();
++for(let i=1;i<=LEVEL_COUNT;i++) {
++  const b=classic(i); validate(b);
++  assert.deepEqual(b,classic(i));
++  const signature=JSON.stringify(b);
++  assert.ok(!signatures.has(signature));
++  signatures.add(signature);
++}
++for(const difficulty of ['Fácil','Normal','Difícil']) for(let i=0;i<30;i++) validate(variant('seed-'+i,difficulty));
++console.log('FUGA: 60 niveles y 90 variantes verificados; sin cruces ni callejones sin solución.');
+--- a/src/data/navigation.json
++++ b/src/data/navigation.json
+@@ -153,6 +153,10 @@
+       {
+         "label": "Berlín 77 (1997-2027)",
+         "url": "lab/berlin-77-1997-2027.html"
++      },
++      {
++        "label": "FUGA",
++        "url": "lab/fuga.html"
+       }
+     ]
+   },
+--- a/sistema.html
++++ b/sistema.html
+@@ -40,8 +40,8 @@
+ </header><figure class="page-hero"><img src="public/images/9fa84e02-d1d5-4e05-9377-bcd41930c475-1785661705815.jpeg" alt="Sistema" loading="lazy"></figure>
+ <article class="prose"><p><span>Pienso los sistemas no como estructuras cerradas, sino como dispositivos provisionales para leer —y perturbar— la realidad. En este laboratorio, la investigación abandona por momentos la página para volverse juego, simulación e interfaz: Polis convierte la teoría política en una civilización hecha de decisiones y consecuencias; Limes traduce identidades, discursos, capacidades y conflictos en escenarios estratégicos; Berlín 77 regresa, treinta años después, como archivo, grafo y territorio navegable. Los tres proyectos comparten una misma sospecha: todo modelo que describe el mundo interviene también en él. Son, por ello, máquinas críticas, necesariamente incompletas, que hacen visible la arquitectura móvil del poder, la memoria y el deseo, y preguntan qué ocurre cuando interpretar deja de ser sólo una forma de lectura para convertirse en una forma de construir mundo.</span></p></article>
+ 
+-<section class="collection" aria-label="Páginas de Sistema"><article data-page-url="lab/polis.html"><h2><a href="lab/polis.html">Polis</a></h2><p>POLIS es un videojuego de estrategia que transforma teoría política, economía y ética en decisiones capaces de modelar civilizaciones y formas de mundo.</p></article><article data-page-url="lab/limes.html"><h2><a href="lab/limes.html">Limes</a></h2><p>Limes es una plataforma de inteligencia estratégica que integra semiótica, teoría de juegos y simulación para analizar escenarios complejos y apoyar la toma de decisiones.</p></article><article data-page-url="lab/berlin-77-1997-2027.html"><h2><a href="lab/berlin-77-1997-2027.html">Berlín 77 (1997-2027)</a></h2><p>Una edición conmemorativa de Berlín 77, de Carlos Adolfo Gutiérrez Vidal, a treinta años de su primera publicación.</p></article></section></main>
++<section class="collection" aria-label="Páginas de Sistema"><article data-page-url="lab/polis.html"><h2><a href="lab/polis.html">Polis</a></h2><p>POLIS es un videojuego de estrategia que transforma teoría política, economía y ética en decisiones capaces de modelar civilizaciones y formas de mundo.</p></article><article data-page-url="lab/limes.html"><h2><a href="lab/limes.html">Limes</a></h2><p>Limes es una plataforma de inteligencia estratégica que integra semiótica, teoría de juegos y simulación para analizar escenarios complejos y apoyar la toma de decisiones.</p></article><article data-page-url="lab/berlin-77-1997-2027.html"><h2><a href="lab/berlin-77-1997-2027.html">Berlín 77 (1997-2027)</a></h2><p>Una edición conmemorativa de Berlín 77, de Carlos Adolfo Gutiérrez Vidal, a treinta años de su primera publicación.</p></article><article data-page-url="lab/fuga.html"><h2><a href="lab/fuga.html">FUGA</a></h2><p>Un rompecabezas de flechas y trayectorias. Despeja el tablero a tu ritmo, sin anuncios.</p></article></section></main>
+ <div data-site-footer=""></div>
+ <script src="src/js/site-shell-v2.1.js"></script>
+ 
+-</body></html>
+\ No newline at end of file
++</body></html>
+--- a/sitemap.xml
++++ b/sitemap.xml
+@@ -49,4 +49,6 @@
+   <url><loc>https://www.gutierrezvidal.com/lab/polis.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+   <url><loc>https://www.gutierrezvidal.com/lab/limes.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+   <url><loc>https://www.gutierrezvidal.com/lab/berlin-77-1997-2027.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
++  <url><loc>https://www.gutierrezvidal.com/lab/fuga.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+ </urlset>
++
+--- a/package.json
++++ b/package.json
+@@ -5,6 +5,6 @@
+   "type": "module",
+   "scripts": {
+     "build": "node tools/build.mjs",
+-    "test": "node tests/project.test.mjs"
++    "test": "node tests/project.test.mjs && node tests/fuga.test.mjs"
+   }
+ }
