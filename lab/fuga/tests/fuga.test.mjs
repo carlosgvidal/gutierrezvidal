@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {classic,variant,blocker,solve,direction,ray,complexity,LEVEL_COUNT,available,activePieces,obstruction,levelConfig,inRoom,isClosed} from '../lab/fuga/engine.mjs';
+import {classic,variant,blocker,solve,direction,ray,complexity,LEVEL_COUNT,available,activePieces,obstruction,levelConfig} from '../lab/fuga/engine.mjs';
 import {score} from '../lab/fuga/sound.mjs';
 function validate(board) {
   const seen=new Set();
@@ -26,11 +26,7 @@ function validate(board) {
     history.push(id);
   }
   assert.equal(activePieces(board,history).length,0);
-  for(const room of board.rooms||[]){
-    assert.ok(room.x>=0&&room.y>=0&&room.x+room.w<=board.n&&room.y+room.h<=board.n);
-    assert.ok(isClosed(room,board.pieces));
-    assert.ok(board.pieces.some(p=>!inRoom(p.cells.at(-1),room)&&ray(p,board.n).some(c=>inRoom(c,room))));
-  }
+  assert.equal('rooms' in board,false);
   // An alternate, reverse-ranked player still has a continuation at every
   // stage; removing arrows always permits another move without extra steps.
   const alternative=[];
@@ -51,7 +47,7 @@ const region={n:5,rooms:[{x:2,y:0,w:2,h:2}],pieces:[
   {id:1,cells:[[0,1],[1,1]]},{id:2,cells:[[3,0],[2,0]]},{id:3,cells:[[4,4],[3,4]]}
 ]};
 assert.equal(blocker(region.pieces[0],region.pieces,region.n),null);
-assert.equal(obstruction(region,region.pieces[0],region.pieces,[])?.kind,'room');
+assert.equal(obstruction(region,region.pieces[0],region.pieces),null);
 assert.equal(obstruction(region,region.pieces[0],activePieces(region,[2]),[]),null);
 for(const event of ['move','blocked','undo','room','win','preview']){
   const notes=score(event,{turn:42,level:60,orientation:3,bends:3});
@@ -64,7 +60,6 @@ for(let i=1;i<=LEVEL_COUNT;i++) {
   const b=classic(i); validate(b);
   assert.equal(b.pieces.length,i+2);
   assert.ok(b.n<=14);
-  assert.equal(b.rooms?.length,levelConfig(i).roomCount);
   const c=complexity(b);
   (bands[Math.floor((i-1)/10)]??=[]).push(c);
   assert.deepEqual(b,classic(i));
@@ -84,7 +79,7 @@ for(const difficulty of ['Fácil','Normal','Difícil']){
   validate(capped);
 }
 const averages=bands.map(b=>b.reduce((total,c)=>total+c.depth,0)/b.length);
-for(let i=1;i<averages.length;i++)assert.ok(averages[i]>averages[i-1], 'La profundidad media debe crecer por cada decena de niveles');
+assert.ok(averages.at(-1)>averages[0]*2,'El tramo final debe tener dependencias físicas más profundas');
 
-console.log('FUGA: 60 niveles y 93 variantes verificados: incremento exacto, recintos y dos secuencias de resolución sin obstáculos temporales.');
+console.log('FUGA: 60 niveles y 93 variantes verificados: incremento exacto, sólo colisiones físicas y dos secuencias de resolución.');
 

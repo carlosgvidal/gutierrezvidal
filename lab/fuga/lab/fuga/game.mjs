@@ -1,4 +1,4 @@
-import {classic,variant,direction,obstruction,activePieces,available,inRoom,isClosed,DIRECTIONS,LEVEL_COUNT} from './engine.mjs?v=4';
+import {classic,variant,direction,obstruction,activePieces,available,DIRECTIONS,LEVEL_COUNT} from './engine.mjs?v=6';
 import {createSound} from './sound.mjs?v=3';
 const $=id=>document.getElementById(id);
 const root=$('fuga'), cells=$('cells'), art=$('art'), status=$('status'), list=$('piece-list');
@@ -63,7 +63,6 @@ function context(p){
 }
 function play(event,p){audio.play(event,context(p));}
 function intro(){
-  if(board.rooms?.length)return 'El recinto sólo se atraviesa desde fuera cuando queda vacío.';
   return 'Retira las flechas con salida libre.';
 }
 function afterMove(message){
@@ -123,19 +122,13 @@ function loadBoard(message){
   afterMove(message||(!removed.length?intro():'Busca una salida libre.'));
   save();
 }
-function drawRoom(room){
-  const blocked=markProblem?.kind==='room'&&markProblem.room===room;
-  return svg('rect',{x:room.x*64+4,y:room.y*64+4,width:room.w*64-8,height:room.h*64-8,rx:2,
-    class:'fuga-room is-closed'+(blocked?' is-blocked':'')});
-}
 function renderArt(){
-  const pieces=active();
-  art.replaceChildren(...(board.rooms||[]).filter(room=>isClosed(room,pieces)).map(drawRoom),...pieces.map(drawPiece));
+  art.replaceChildren(...active().map(drawPiece));
 }
 function drawPiece(p){
   const d=direction(p),points=p.cells.map(point),head=points.at(-1);
   const end=[head[0]+d.x*22,head[1]+d.y*22];
-  const g=svg('g',{'data-arrow':p.id,class:'fuga-piece'+(marked===p.id?' is-marked'+(markBlocked?' is-blocked':''):'')});
+  const g=svg('g',{'data-arrow':p.id,class:'fuga-piece'+(marked===p.id?' is-marked'+(markBlocked?' is-blocked':''):'')+(markProblem?.id===p.id?' is-obstacle':'')});
   // The filled triangular head is the only directional mark. The tail is
   // simply the round end of the stroke: no circles, numbers or symbols.
   const back=[end[0]-d.x*29,end[1]-d.y*29];
@@ -191,10 +184,9 @@ function remove(id,focus){
   if(blocked){
     updateMark(id,blocked);
     play('blocked',p);
-    say(blocked.kind==='room'?'Vacía el recinto antes de atravesarlo desde fuera.':'Salida bloqueada. Despeja su trayectoria.');
+    say('Otra flecha está en la trayectoria.');
     return;
   }
-  const opened=(board.rooms||[]).some(room=>inRoom(p.cells.at(-1),room)&&isClosed(room,pieces)&&!isClosed(room,pieces.filter(q=>q.id!==id)));
   removed.push(id);clearMark();
   const win=active().length===0;
   if(win&&state.mode==='classic'&&!state.completed.includes(state.level))state.completed.push(state.level);
@@ -204,7 +196,7 @@ function remove(id,focus){
     say('Tablero despejado.');
     if(menu.open){closeMenu();$('advance').focus({preventScroll:true});}
   }
-  else {play(opened?'room':'move',p);afterMove(opened?'Recinto abierto.':'Flecha retirada.');}
+  else {play('move',p);afterMove('Flecha retirada.');}
 }
 cells.addEventListener('click',e=>{
   const el=e.target.closest('[data-piece]');if(!el)return;

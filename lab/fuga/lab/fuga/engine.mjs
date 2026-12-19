@@ -29,20 +29,12 @@ export function blocker(piece,pieces,n) {
   }
   return null;
 }
-export const inRoom=([x,y],room)=>x>=room.x&&x<room.x+room.w&&y>=room.y&&y<room.y+room.h;
-export const isClosed=(room,pieces)=>pieces.some(p=>inRoom(p.cells.at(-1),room));
+const inRoom=([x,y],room)=>x>=room.x&&x<room.x+room.w&&y>=room.y&&y<room.y+room.h;
 export const activePieces=(board,history)=>board.pieces.filter(p=>!history.includes(p.id));
 
 export function obstruction(board,piece,pieces) {
   const id=blocker(piece,pieces,board.n);
-  if(id!==null)return {kind:'piece',id};
-  const exit=ray(piece,board.n);
-  for(const room of board.rooms||[]){
-    // Those who inhabit a room may leave it. A trajectory from outside
-    // cannot enter it while any resident (head inside) remains.
-    if(!inRoom(piece.cells.at(-1),room)&&isClosed(room,pieces)&&exit.some(c=>inRoom(c,room)))return {kind:'room',room};
-  }
-  return null;
+  return id===null?null:{kind:'piece',id};
 }
 export function available(board,history) {
   const pieces=activePieces(board,history);
@@ -193,7 +185,10 @@ export function complexity(board) {
     links:depths.reduce((a,b)=>a+b,0)};
 }
 function finish(board) {
+  // The old layout-selection regions are internal only. Discard them so
+  // retained deterministic piece geometry never introduces an obstacle.
   delete board.gaps;
+  delete board.rooms;
   board.pieces.sort((a,b)=>a.cells.at(-1)[1]-b.cells.at(-1)[1]||a.cells.at(-1)[0]-b.cells.at(-1)[0]);
   board.pieces.forEach((p,i)=>p.id=i+1);
   return board;
@@ -213,9 +208,9 @@ export function generate(seed,config) {
   return finish(best);
 }
 export function classic(level) {
-  if(level===1)return {...tutorial(),rooms:[]};
+  if(level===1)return tutorial();
   // Preserve the first three boards and all saved piece IDs.
-  if(level===3)return {n:4,rooms:[],pieces:[
+  if(level===3)return {n:4,pieces:[
     {id:1,cells:[[0,1],[1,1]]},
     {id:2,cells:[[2,2],[2,1],[2,0]]},
     {id:3,cells:[[2,3],[3,3]]},

@@ -6,7 +6,7 @@
   <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
   <meta name="description" content="FUGA: un rompecabezas de flechas y trayectorias.">
   <meta name="theme-color" content="#FAF9F6">
-  <meta name="fuga-version" content="5">
+  <meta name="fuga-version" content="6">
   <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <link rel="icon" href="../../../public/assets/favicon.ico" sizes="any">
   <meta property="og:title" content="FUGA · Carlos Adolfo Gutiérrez Vidal">
@@ -14,7 +14,7 @@
   <meta property="og:url" content="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
-  <link rel="stylesheet" href="fuga/style.css?v=5">
+  <link rel="stylesheet" href="fuga/style.css?v=6">
 </head>
 <body>
   <main class="fuga" id="fuga" aria-labelledby="game-title">
@@ -33,7 +33,7 @@
     </header>
 
     <section class="fuga-stage" aria-label="Tablero">
-      <p class="sr-only" id="fuga-rule">Toca cualquier parte de una flecha. Sólo puede salir si su trayectoria no cruza otra flecha ni un recinto cerrado desde fuera.</p>
+      <p class="sr-only" id="fuga-rule">Toca cualquier parte de una flecha. Sólo puede salir si su trayectoria hasta el borde no cruza otra flecha.</p>
       <div class="fuga-board-scroll" id="board-scroll">
         <div class="fuga-board" id="board" aria-label="Laberinto de flechas" aria-describedby="fuga-rule">
           <div class="fuga-cells" id="cells"></div>
@@ -95,13 +95,11 @@
       <details>
         <summary>Cómo jugar</summary>
         <p>Toca una flecha para retirarla si tiene salida libre. Cada nivel suma una flecha.</p>
-        <p><strong>Recinto</strong> (a partir del nivel 6). Las flechas con la punta dentro pueden salir; las de fuera sólo pueden atravesar el recinto cuando queda vacío.</p>
-        <p>El recinto es una interpretación lúdica de la dialéctica entre lo interior y lo exterior en Gaston Bachelard.</p>
         <p>Tu avance se guarda en este dispositivo.</p>
       </details>
     </dialog>
     <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
-  <script type="module" src="fuga/game.mjs?v=5"></script>
+  <script type="module" src="fuga/game.mjs?v=6"></script>
 </body>
 </html>
