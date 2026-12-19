@@ -36,6 +36,7 @@ state.volume=Math.max(0,Math.min(100,state.volume));
 state.sound=state.sound!==false;
 if(!state.plays||typeof state.plays!=='object')state.plays={};
 if(!Array.isArray(state.completed))state.completed=[];
+let exiting=false;
 let board,removed=[],playKey,marked=null,markBlocked=false,markProblem=null;
 function say(message){
   status.textContent=message;
@@ -123,7 +124,9 @@ function loadBoard(message){
   save();
 }
 function renderArt(){
-  art.replaceChildren(...active().map(drawPiece));
+  const guides=svg('g',{fill:'currentColor',opacity:'.19'});
+  for(let y=0;y<board.n;y++)for(let x=0;x<board.n;x++)guides.append(svg('circle',{cx:x*64+32,cy:y*64+32,r:2.2}));
+  art.replaceChildren(guides,...active().map(drawPiece));
 }
 function drawPiece(p){
   const d=direction(p),points=p.cells.map(point),head=points.at(-1);
@@ -177,7 +180,8 @@ function updateMark(id,problem=null){
   renderArt();
   for(const b of list.querySelectorAll('button'))b.classList.toggle('is-marked',Number(b.dataset.id)===id);
 }
-function remove(id,focus){
+async function remove(id,focus){
+  if(exiting)return;
   const pieces=active(),p=pieces.find(p=>p.id===id);
   if(!p)return;
   const blocked=obstruction(board,p,pieces);
@@ -186,6 +190,45 @@ function remove(id,focus){
     play('blocked',p);
     say('Otra flecha está en la trayectoria.');
     return;
+  }
+  if(!state.still&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    exiting=true;
+    const original=board, key=playKey;
+    const controls=[...root.querySelectorAll('button,select,input')];
+    const disabled=controls.map(b=>b.disabled);
+    controls.forEach(b=>b.disabled=true);
+    const g=art.querySelector('[data-arrow="'+id+'"]');
+    const d=direction(p), pts=p.cells.map(point), head=pts.at(-1);
+    const extra=board.n*64+pts.length*64;
+    const route=[...pts,[head[0]+d.x*extra,head[1]+d.y*extra]];
+    const length=(pts.length-1)*64;
+    const at=t=>{
+      const i=Math.min(pts.length-1,Math.floor(Math.max(0,t)/64));
+      const a=route[i],b=route[i+1],u=(t-i*64)/(i===pts.length-1?extra:64);
+      return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
+    };
+    const travel=length+(d.x>0?board.n*64-head[0]:d.x<0?head[0]:d.y>0?board.n*64-head[1]:head[1])+40;
+    if(g)await new Promise(resolve=>{
+      let start;
+      const frame=now=>{
+        if(start===undefined)start=now;
+        const t=Math.min(1,(now-start)/Math.min(850,Math.max(360,travel*1.15)));
+        const offset=t*travel;
+        const end=offset+length+22;
+        const back=end-29;
+        const h=at(end), k=at(back);
+        const points=[at(offset)];
+        for(let j=1;j<pts.length;j++)if(j*64>offset&&j*64<back)points.push(at(j*64));
+        points.push(k);
+        g.children[0].setAttribute('d',line(points));
+        g.children[1].setAttribute('d',line([[k[0]+d.y*15,k[1]-d.x*15],h,[k[0]-d.y*15,k[1]+d.x*15]])+' Z');
+        if(t<1)requestAnimationFrame(frame);else resolve();
+      };
+      requestAnimationFrame(frame);
+    });
+    controls.forEach((b,i)=>b.disabled=disabled[i]);
+    exiting=false;
+    if(board!==original||playKey!==key)return;
   }
   removed.push(id);clearMark();
   const win=active().length===0;
