@@ -1,17 +1,17 @@
 /* FUGA: the board is the page. Options live in a dialog, not below it. */
 * { box-sizing:border-box; }
 html,body { margin:0; width:100%; height:100%; overflow:hidden; }
-body { background:#faf9f6; }
+body { background:#f6f4ee; }
 .fuga {
-  --fg:#191919; --bg:#faf9f6; --board:#fff; --line:#d6d3cd; --muted:#625f59;
-  --accent:#005a74; --tint:#e0f2f6; --warning:#a33722; --stroke:7; --tip-scale:1;
+  --fg:#323c3f; --bg:#f6f4ee; --board:#f0ede4; --ink:#46545a; --line:#d2cfc4; --muted:#60635e;
+  --accent:#006c73; --tint:#d6e6e1; --warning:#a13e27; --stroke:7; --tip-scale:1;
   display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:clamp(5px,1.2vmin,12px);
   width:100%; height:100vh; height:100dvh; min-width:0; overflow:hidden;
   padding: max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
     max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
   color:var(--fg); background:var(--bg); font:16px/1.35 Helvetica,Arial,sans-serif;
 }
-.fuga.is-dark { --fg:#f6f5f1; --bg:#151515; --board:#090909; --line:#535353; --muted:#c1c1c1; --accent:#9fe8ff; --tint:#123943; --warning:#ffab98; color-scheme:dark; }
+.fuga.is-dark { --fg:#d9ded8; --bg:#1e2629; --board:#273235; --ink:#bec9c3; --line:#475557; --muted:#abb6b2; --accent:#72d4d1; --tint:#25474b; --warning:#f4a288; color-scheme:dark; }
 .fuga.is-large { --stroke:10; }
 .fuga [hidden] { display:none!important; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
@@ -41,7 +41,9 @@ body { background:#faf9f6; }
 .fuga-cell[data-piece] { cursor:pointer; touch-action:manipulation; }
 .fuga button.fuga-head { position:absolute; inset:0; z-index:1; border:0; border-radius:3px; background:transparent; min-width:0; min-height:0; padding:0; touch-action:manipulation; }
 .fuga button.fuga-head:focus-visible { outline:3px solid var(--accent); outline-offset:-3px; background:var(--tint); }
-.fuga-art { position:absolute; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; color:var(--fg); overflow:hidden; }
+.fuga-art { position:absolute; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; color:var(--ink); overflow:hidden; }
+/* Keep cell centers legible as the grid gets denser. */
+.fuga-art > g[opacity] { opacity:.25; }
 .fuga-stroke { fill:none; stroke:currentColor; stroke-width:var(--stroke); stroke-linecap:round; stroke-linejoin:round; }
 .fuga-tip { fill:currentColor; stroke:none; }
 .fuga-piece.is-marked { color:var(--accent); }
@@ -79,7 +81,7 @@ body { background:#faf9f6; }
   .fuga-actions { flex-direction:column; }
 }
 @media (forced-colors:active) {
-  .fuga { --fg:CanvasText; --bg:Canvas; --board:Canvas; --line:CanvasText; --accent:Highlight; --tint:Canvas; --muted:CanvasText; --warning:Highlight; }
+  .fuga, .fuga.is-dark { --ink:CanvasText; --fg:CanvasText; --bg:Canvas; --board:Canvas; --line:CanvasText; --accent:Highlight; --tint:Canvas; --muted:CanvasText; --warning:Highlight; }
   .fuga button[aria-pressed="true"] { border:2px solid Highlight; color:HighlightText; background:Highlight; }
   .fuga-art { forced-color-adjust:none; }
 }
