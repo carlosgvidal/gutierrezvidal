@@ -6,7 +6,7 @@
   <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
   <meta name="description" content="FUGA: un rompecabezas de flechas y trayectorias.">
   <meta name="theme-color" content="#F6F4EE">
-  <meta name="fuga-version" content="9.3">
+  <meta name="fuga-version" content="10">
   <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <link rel="icon" href="../../../public/assets/favicon.ico" sizes="any">
   <meta property="og:title" content="FUGA · Carlos Adolfo Gutiérrez Vidal">
@@ -14,7 +14,7 @@
   <meta property="og:url" content="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
-  <link rel="stylesheet" href="fuga/style.css?v=9.3">
+  <link rel="stylesheet" href="fuga/style.css?v=10">
 </head>
 <body>
   <main class="fuga" id="fuga" aria-labelledby="game-title">
@@ -27,6 +27,7 @@
         <h2 id="level-title">Nivel 1</h2>
         <span id="remaining" aria-label="Flechas por retirar">3 flechas</span>
         <progress id="progress" aria-label="Flechas retiradas" max="3" value="0"></progress>
+        <span id="chain" hidden></span>
       </div>
       <button type="button" id="menu" aria-label="Opciones" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>
@@ -56,7 +57,9 @@
           <p id="result-bonus"></p>
           <p id="result-record"></p><p id="result-next" hidden></p>
         </div>
+        <p id="unlocked" hidden></p>
         <button type="button" id="advance">Siguiente nivel →</button>
+        <button type="button" id="share">Compartir resultado</button>
       </div>
     </section>
 
@@ -76,12 +79,17 @@
       </div>
       <div class="fuga-modes" role="group" aria-label="Modo de juego">
         <button type="button" data-mode="classic" aria-pressed="true">Niveles</button>
+        <button type="button" data-mode="forms" aria-pressed="false">Formas</button>
         <button type="button" data-mode="daily" aria-pressed="false">Diario</button>
         <button type="button" data-mode="free" aria-pressed="false">Infinito</button>
       </div>
       <div class="fuga-selector" id="level-selector">
         <label for="level">Elegir nivel</label>
         <select id="level"></select>
+      </div>
+      <div class="fuga-selector" id="form-selector" hidden>
+        <label for="form-choice">Composición</label>
+        <select id="form-choice"></select>
       </div>
       <div class="fuga-selector" id="free-selector" hidden>
         <label for="difficulty">Dificultad inicial</label>
@@ -93,6 +101,11 @@
         <label for="volume">Volumen <output id="volume-label" for="volume">90%</output></label>
         <input type="range" min="0" max="100" step="5" value="90" id="volume">
       </div>
+      <details>
+        <summary>Paleta de color</summary>
+        <div id="palettes"></div>
+        <p id="palette-help"></p>
+      </details>
       <details class="fuga-records">
         <summary>Récords personales</summary>
         <dl class="fuga-record-list">
@@ -103,6 +116,11 @@
           <dt>Racha perfecta</dt><dd id="record-streak">0</dd>
           <dt>Mejor racha</dt><dd id="record-best-streak">0</dd>
         </dl>
+      </details>
+      <details id="previous" hidden>
+        <summary>Récords anteriores (v9)</summary>
+        <p>Puntuaciones antes de incorporar las series de aciertos.</p>
+        <dl class="fuga-record-list" id="previous-list"></dl>
       </details>
       <details id="legacy-records" hidden>
         <summary>Récords anteriores (v8)</summary>
@@ -126,6 +144,7 @@
       <details>
         <summary>Cómo jugar</summary>
         <p>Toca una flecha para retirarla si tiene salida libre. Los niveles pasan de 3 a 60 flechas, de tres en tres. En Infinito, la siguiente partida suma 1, 3 o 5 flechas según tu desempeño, hasta 60.</p>
+        <p>En Formas, las flechas dibujan seis composiciones. El orden en que las liberas cambia la música. En todos los modos, las salidas consecutivas multiplican el valor de cada nueva flecha desde la tercera (×1.25), quinta (×1.5), octava (×2) y duodécima (×3). Puedes pensar sin límite. Un bloqueo, una pista o deshacer interrumpe la serie.</p>
         <p>Tu avance y tus récords se guardan en este dispositivo.</p>
         <p>Comienzas en cero. Cada flecha liberada suma 100 puntos y cada giro de su trayectoria añade 25. Una salida bloqueada resta 50, una pista 75 y deshacer revierte la ganancia de la flecha y cuesta 100. Despejar el tablero suma 300; una partida perfecta, otros 500. El tiempo sólo determina una bonificación final de velocidad. El multiplicador de dificultad (×1 a ×4) se aplica a ganancias y penalizaciones.</p>
         <p>La puntuación no baja por esperar. El tiempo corre mientras la página está visible, incluidas las opciones. Se detiene durante las animaciones de salida y al resolver el tablero. Reiniciar comienza una partida nueva.</p>
@@ -133,8 +152,9 @@
     </dialog>
     <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
-  <script type="module" src="fuga/game-v9.mjs?v=9.3"></script>
+  <script type="module" src="fuga/game-v10.mjs"></script>
 </body>
 </html>
+
 
 
