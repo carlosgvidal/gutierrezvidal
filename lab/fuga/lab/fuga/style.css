@@ -38,9 +38,7 @@ body { background:#faf9f6; }
 .fuga-board { width:min(100cqw,100cqh); aspect-ratio:1; position:relative; border:1px solid var(--line); border-radius:3px; background:var(--board); overflow:hidden; }
 .fuga-cells { display:grid; grid-template-columns:repeat(var(--n,4),minmax(0,1fr)); grid-template-rows:repeat(var(--n,4),minmax(0,1fr)); position:absolute; inset:0; }
 .fuga-cell { position:relative; display:grid; place-items:center; padding:0; }
-.fuga-cell::after { content:""; width:3px; height:3px; background:var(--muted); border-radius:50%; opacity:.23; }
 .fuga-cell[data-piece] { cursor:pointer; touch-action:manipulation; }
-.fuga-cell[data-piece]::after { display:none; }
 .fuga button.fuga-head { position:absolute; inset:0; z-index:1; border:0; border-radius:3px; background:transparent; min-width:0; min-height:0; padding:0; touch-action:manipulation; }
 .fuga button.fuga-head:focus-visible { outline:3px solid var(--accent); outline-offset:-3px; background:var(--tint); }
 .fuga-art { position:absolute; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; color:var(--fg); overflow:hidden; }
@@ -49,7 +47,6 @@ body { background:#faf9f6; }
 .fuga-piece.is-marked { color:var(--accent); }
 .fuga-piece.is-blocked { color:var(--warning); }
 .fuga-piece.is-marked .fuga-stroke { stroke-width:calc(var(--stroke) + 2); }
-.fuga-ray { stroke:currentColor; stroke-width:3; stroke-linecap:round; stroke-dasharray:5 7; fill:none; }
 .fuga-bottom { display:grid; justify-items:center; gap:5px; }
 .fuga-status { height:2.6em; display:grid; place-items:center; text-align:center; padding-inline:4px; margin:0; font-size:clamp(12px,2.8vw,15px); color:var(--muted); }
 .fuga-actions { display:flex; justify-content:center; gap:7px; width:min(100%,420px); }
@@ -72,9 +69,6 @@ body { background:#faf9f6; }
 .fuga-options,.fuga-piece-list { display:grid; gap:6px; margin-bottom:14px; }
 .fuga-piece-list button { text-align:left; overflow-wrap:anywhere; }
 .fuga-piece-list button.is-marked { outline:2px dashed var(--accent); outline-offset:-2px; }
-.fuga-piece { transition:color .12s ease; }
-.fuga.is-still * { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
-@media (prefers-reduced-motion:reduce) { .fuga * { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
 @media (max-width:380px) { .fuga { padding-inline:8px; } .fuga-identity { gap:2px; } .fuga-back { width:28px; } }
 @media (orientation:landscape) and (max-height:500px) {
   .fuga { grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:8px; }
@@ -93,8 +87,7 @@ body { background:#faf9f6; }
 /* The distinction between inside and outside. */
 .fuga { --room:#9c682c; --room-tint:#fff1d7; }
 .fuga.is-dark { --room:#d8b27d; --room-tint:#342817; }
-.fuga-room { stroke:var(--room); stroke-width:2.5; fill:none; stroke-dasharray:5 5; opacity:.35; }
-.fuga-room.is-closed { stroke-width:3; stroke-dasharray:none; fill:var(--room-tint); opacity:.8; }
+.fuga-room { stroke:var(--room); stroke-width:3; fill:var(--room-tint); opacity:.8; }
 .fuga-room.is-blocked { stroke:var(--warning); stroke-width:4.5; opacity:1; }
 .fuga-audio { display:grid; grid-template-columns:1fr; gap:7px; padding:0 0 14px; }
 .fuga-audio label { display:flex; justify-content:space-between; color:var(--muted); font-size:14px; }

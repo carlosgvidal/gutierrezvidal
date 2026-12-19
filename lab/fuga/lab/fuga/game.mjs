@@ -36,7 +36,7 @@ state.volume=Math.max(0,Math.min(100,state.volume));
 state.sound=state.sound!==false;
 if(!state.plays||typeof state.plays!=='object')state.plays={};
 if(!Array.isArray(state.completed))state.completed=[];
-let board,removed=[],playKey,marked=null,markRay=false,markBlocked=false,markProblem=null;
+let board,removed=[],playKey,marked=null,markBlocked=false,markProblem=null;
 function say(message){
   status.textContent=message;
   $('list-status').textContent=message;
@@ -55,7 +55,7 @@ function save(){
 }
 const dateKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const active=()=>activePieces(board,removed);
-function clearMark(){marked=null;markRay=false;markBlocked=false;markProblem=null;}
+function clearMark(){marked=null;markBlocked=false;markProblem=null;}
 function context(p){
   const d=p?direction(p):DIRECTIONS[0];
   const bends=p?p.cells.slice(2).filter((v,i)=>v[0]!==p.cells[i][0]&&v[1]!==p.cells[i][1]).length:0;
@@ -87,7 +87,7 @@ function applySettings(){
   $('sound').setAttribute('aria-pressed',String(state.sound));
   $('volume').value=state.volume;$('volume-label').textContent=state.volume+'%';
   $('volume').disabled=!state.sound;
-  for(const [name,cls,prop] of [['contrast','is-dark','dark'],['large','is-large','large'],['motion','is-still','still']]){
+  for(const [name,cls,prop] of [['contrast','is-dark','dark'],['large','is-large','large']]){
     root.classList.toggle(cls,!!state[prop]);$(name).setAttribute('aria-pressed',String(!!state[prop]));
   }
 }
@@ -123,24 +123,19 @@ function loadBoard(message){
   afterMove(message||(!removed.length?intro():'Busca una salida libre.'));
   save();
 }
-function drawRoom(room,pieces){
-  const closed=isClosed(room,pieces),blocked=markProblem?.kind==='room'&&markProblem.room===room;
+function drawRoom(room){
+  const blocked=markProblem?.kind==='room'&&markProblem.room===room;
   return svg('rect',{x:room.x*64+4,y:room.y*64+4,width:room.w*64-8,height:room.h*64-8,rx:2,
-    class:'fuga-room'+(closed?' is-closed':'')+(blocked?' is-blocked':'')});
+    class:'fuga-room is-closed'+(blocked?' is-blocked':'')});
 }
 function renderArt(){
   const pieces=active();
-  art.replaceChildren(...(board.rooms||[]).map(room=>drawRoom(room,pieces)),...pieces.map(drawPiece));
+  art.replaceChildren(...(board.rooms||[]).filter(room=>isClosed(room,pieces)).map(drawRoom),...pieces.map(drawPiece));
 }
 function drawPiece(p){
   const d=direction(p),points=p.cells.map(point),head=points.at(-1);
   const end=[head[0]+d.x*22,head[1]+d.y*22];
   const g=svg('g',{'data-arrow':p.id,class:'fuga-piece'+(marked===p.id?' is-marked'+(markBlocked?' is-blocked':''):'')});
-  if(marked===p.id&&markRay){
-    const length=64*board.n;
-    const rayEnd=[end[0]+d.x*length,end[1]+d.y*length];
-    g.append(svg('path',{d:line([end,rayEnd]),class:'fuga-ray'}));
-  }
   // The filled triangular head is the only directional mark. The tail is
   // simply the round end of the stroke: no circles, numbers or symbols.
   const back=[end[0]-d.x*29,end[1]-d.y*29];
@@ -184,8 +179,8 @@ function render(focus){
     if(next)next.focus({preventScroll:true});else if(!pieces.length)$('advance').focus({preventScroll:true});
   }
 }
-function updateMark(id,showRay,problem=null){
-  marked=id;markRay=showRay;markBlocked=!!problem;markProblem=problem;
+function updateMark(id,problem=null){
+  marked=id;markBlocked=!!problem;markProblem=problem;
   renderArt();
   for(const b of list.querySelectorAll('button'))b.classList.toggle('is-marked',Number(b.dataset.id)===id);
 }
@@ -194,7 +189,7 @@ function remove(id,focus){
   if(!p)return;
   const blocked=obstruction(board,p,pieces);
   if(blocked){
-    updateMark(id,true,blocked);
+    updateMark(id,blocked);
     play('blocked',p);
     say(blocked.kind==='room'?'Vacía el recinto antes de atravesarlo desde fuera.':'Salida bloqueada. Despeja su trayectoria.');
     return;
@@ -204,14 +199,6 @@ function remove(id,focus){
   const win=active().length===0;
   if(win&&state.mode==='classic'&&!state.completed.includes(state.level))state.completed.push(state.level);
   save();render(focus);
-  if(!state.still&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const ghost=drawPiece(p),d=direction(p);
-    art.append(ghost);
-    if(typeof ghost.animate==='function'){
-    const animation=ghost.animate([{opacity:.8,transform:'translate(0,0)'},{opacity:0,transform:'translate('+d.x*22+'px,'+d.y*22+'px)'}],{duration:190,easing:'ease-out'});
-    animation.onfinish=()=>ghost.remove();
-    }else ghost.remove();
-  }
   if(win){
     play('win',p);updateChoices();
     say('Tablero despejado.');
@@ -230,7 +217,7 @@ list.addEventListener('click',e=>{
 });
 $('hint').addEventListener('click',()=>{
   const p=available(board,removed)[0];
-  if(!p)return;updateMark(p.id,true);
+  if(!p)return;updateMark(p.id);
   say('La flecha resaltada tiene salida libre.');
 });
 $('undo').addEventListener('click',()=>{
@@ -255,7 +242,7 @@ $('level').addEventListener('change',e=>{state.level=Number(e.target.value);load
 $('difficulty').addEventListener('change',e=>{state.difficulty=e.target.value;state.freeRound=1;state.freeSeed++;loadBoard();closeMenu();});
 $('new-puzzle').addEventListener('click',()=>{state.freeSeed++;state.freeRound++;loadBoard('Nuevo laberinto.');closeMenu();});
 for(const b of root.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>{if(state.mode!==b.dataset.mode){state.mode=b.dataset.mode;loadBoard();closeMenu();}});
-for(const [id,prop] of [['contrast','dark'],['large','large'],['motion','still']])$(id).addEventListener('click',()=>{state[prop]=!state[prop];applySettings();save();});
+for(const [id,prop] of [['contrast','dark'],['large','large']])$(id).addEventListener('click',()=>{state[prop]=!state[prop];applySettings();save();});
 $('advance').addEventListener('click',()=>{
   if(state.mode==='classic'&&state.level<LEVEL_COUNT)state.level++;
   else if(state.mode==='daily')state.mode='classic';
