@@ -6,7 +6,7 @@
   <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
   <meta name="description" content="FUGA: un rompecabezas de flechas y trayectorias.">
   <meta name="theme-color" content="#FAF9F6">
-  <meta name="fuga-version" content="7">
+  <meta name="fuga-version" content="8">
   <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <link rel="icon" href="../../../public/assets/favicon.ico" sizes="any">
   <meta property="og:title" content="FUGA · Carlos Adolfo Gutiérrez Vidal">
@@ -14,7 +14,7 @@
   <meta property="og:url" content="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
-  <link rel="stylesheet" href="fuga/style.css?v=6">
+  <link rel="stylesheet" href="fuga/style.css?v=8">
 </head>
 <body>
   <main class="fuga" id="fuga" aria-labelledby="game-title">
@@ -30,6 +30,12 @@
       <button type="button" id="menu" aria-label="Opciones" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
+      <div class="fuga-scorebar" aria-label="Desempeño de la partida">
+        <div class="fuga-score-main"><span>Puntos</span><strong id="score">10,000</strong></div>
+        <div><span>Tiempo</span><strong id="timer">00:00</strong></div>
+        <div><span>Errores</span><strong id="errors">0</strong></div>
+        <div><span>Récord</span><strong id="record">—</strong></div>
+      </div>
     </header>
 
     <section class="fuga-stage" aria-label="Tablero">
@@ -42,6 +48,13 @@
       </div>
       <div id="win" class="fuga-win" hidden>
         <strong>Tablero despejado.</strong>
+        <div class="fuga-result">
+          <span>Puntuación final</span>
+          <b id="final-score">—</b>
+          <p id="result-detail"></p>
+          <p id="result-bonus"></p>
+          <p id="result-record"></p>
+        </div>
         <button type="button" id="advance">Siguiente nivel →</button>
       </div>
     </section>
@@ -79,6 +92,17 @@
         <label for="volume">Volumen <output id="volume-label" for="volume">90%</output></label>
         <input type="range" min="0" max="100" step="5" value="90" id="volume">
       </div>
+      <details class="fuga-records">
+        <summary>Récords personales</summary>
+        <dl class="fuga-record-list">
+          <dt>Mejor puntuación · <span id="record-group"></span></dt><dd id="record-best">—</dd>
+          <dt>Menor tiempo</dt><dd id="record-time">—</dd>
+          <dt>Partidas resueltas</dt><dd id="record-solved">0</dd>
+          <dt>Partidas perfectas</dt><dd id="record-perfect">0</dd>
+          <dt>Racha perfecta</dt><dd id="record-streak">0</dd>
+          <dt>Mejor racha</dt><dd id="record-best-streak">0</dd>
+        </dl>
+      </details>
       <details class="fuga-settings">
         <summary>Accesibilidad</summary>
         <div class="fuga-options">
@@ -95,11 +119,14 @@
       <details>
         <summary>Cómo jugar</summary>
         <p>Toca una flecha para retirarla si tiene salida libre. Cada nivel suma una flecha.</p>
-        <p>Tu avance se guarda en este dispositivo.</p>
+        <p>Tu avance y tus récords se guardan en este dispositivo.</p>
+        <p>Comienzas con 10,000 puntos. Pierdes hasta 5 por segundo (menos en tableros grandes), 150 por cada salida bloqueada y 100 por cada pista o movimiento deshecho. Terminar suma 500; hacerlo sin errores, pistas ni deshacer suma otros 1,000.</p>
+        <p>El tiempo corre mientras la página está visible, incluidas las opciones. Se detiene durante las animaciones de salida y al resolver el tablero. Reiniciar comienza una partida nueva.</p>
       </details>
     </dialog>
     <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
-  <script type="module" src="fuga/game.mjs?v=7"></script>
+  <script type="module" src="fuga/game.mjs?v=8"></script>
 </body>
 </html>
+
