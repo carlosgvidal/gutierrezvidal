@@ -167,7 +167,7 @@ function afterMove(message){
   else say(message||'');
 }
 const point=([x,y])=>[x*64+32,y*64+32];
-const line=points=>points.map((p,i)=>(i?'L':'M')+p.join(' ')).join(' ');
+
 function svg(tag,attrs={},content){
   const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
@@ -226,16 +226,33 @@ function renderArt(){
   for(let y=0;y<board.n;y++)for(let x=0;x<board.n;x++)guides.append(svg('circle',{cx:x*64+32,cy:y*64+32,r:2.2}));
   art.replaceChildren(guides,...active().map(drawPiece));
 }
+// Each bend replaces two radii of the grid path with a quarter circle.
+// A single moving dash follows this exact geometry all the way to the edge.
+function trajectory(p){
+  const pts=p.cells.map(point),radius=17;
+  let path='M'+pts[0].join(' '),length=64*(pts.length-1);
+  for(let i=1;i<pts.length-1;i++){
+    const [x,y]=pts[i],prev=pts[i-1],next=pts[i+1];
+    const ax=(x-prev[0])/64,ay=(y-prev[1])/64;
+    const bx=(next[0]-x)/64,by=(next[1]-y)/64;
+    const cross=ax*by-ay*bx;
+    if(!cross)continue;
+    path+=' L'+(x-radius*ax)+' '+(y-radius*ay)+
+      ' A'+radius+' '+radius+' 0 0 '+(cross>0?1:0)+' '+(x+radius*bx)+' '+(y+radius*by);
+    length-=radius*(2-Math.PI/2);
+  }
+  const head=pts.at(-1);
+  return {path:path+' L'+head.join(' '),length,head};
+}
+const tipTransform=([x,y],d,offset=0)=>
+  'translate('+(x+d.x*offset)+' '+(y+d.y*offset)+') rotate('+(DIRECTIONS.indexOf(d)*90)+')';
+// Swept shoulders, a shallow notch and a softly rounded point.
+const tipShape='M21 -1.6 Q24 0 21 1.6 L-5.8 13.2 Q-9.6 14.7 -8.2 10.8 L-4.1 2.1 Q-3.2 0 -4.1 -2.1 L-8.2 -10.8 Q-9.6 -14.7 -5.8 -13.2 Z';
 function drawPiece(p){
-  const d=direction(p),points=p.cells.map(point),head=points.at(-1);
-  const end=[head[0]+d.x*22,head[1]+d.y*22];
+  const {path,head}=trajectory(p);
   const g=svg('g',{'data-arrow':p.id,class:'fuga-piece'+(marked===p.id?' is-marked'+(markBlocked?' is-blocked':''):'')+(markProblem?.id===p.id?' is-obstacle':'')});
-  // The filled triangular head is the only directional mark. The tail is
-  // simply the round end of the stroke: no circles, numbers or symbols.
-  const back=[end[0]-d.x*29,end[1]-d.y*29];
-  const a=[back[0]+d.y*15,back[1]-d.x*15],b=[back[0]-d.y*15,back[1]+d.x*15];
-  g.append(svg('path',{d:line([...points.slice(0,-1),back]),class:'fuga-stroke'}));
-  g.append(svg('path',{d:line([a,end,b])+' Z',class:'fuga-tip'}));
+  g.append(svg('path',{d:path,class:'fuga-stroke'}));
+  g.append(svg('path',{d:tipShape,transform:tipTransform(head,direction(p)),class:'fuga-tip'}));
   return g;
 }
 function render(focus){
@@ -300,30 +317,21 @@ async function remove(id,focus){
     const disabled=controls.map(b=>b.disabled);
     controls.forEach(b=>b.disabled=true);
     const g=art.querySelector('[data-arrow="'+id+'"]');
-    const d=direction(p), pts=p.cells.map(point), head=pts.at(-1);
-    const extra=board.n*64+pts.length*64;
-    const route=[...pts,[head[0]+d.x*extra,head[1]+d.y*extra]];
-    const length=(pts.length-1)*64;
-    const at=t=>{
-      const i=Math.min(pts.length-1,Math.floor(Math.max(0,t)/64));
-      const a=route[i],b=route[i+1],u=(t-i*64)/(i===pts.length-1?extra:64);
-      return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
-    };
-    const travel=length+(d.x>0?board.n*64-head[0]:d.x<0?head[0]:d.y>0?board.n*64-head[1]:head[1])+40;
+    const d=direction(p),{path,length,head}=trajectory(p);
+    const edge=d.x>0?board.n*64-head[0]:d.x<0?head[0]:d.y>0?board.n*64-head[1]:head[1];
+    const travel=length+edge+10;
     if(g)await new Promise(resolve=>{
+      const [shaft,tip]=g.children;
+      shaft.setAttribute('stroke-dasharray',length+' '+(travel+length+64));
+      shaft.setAttribute('d',path+' l'+(d.x*travel)+' '+(d.y*travel));
+      const duration=Math.min(850,Math.max(360,travel*1.15));
       let start;
       const frame=now=>{
         if(start===undefined)start=now;
-        const t=Math.min(1,(now-start)/Math.min(850,Math.max(360,travel*1.15)));
-        const offset=t*travel;
-        const end=offset+length+22;
-        const back=end-29;
-        const h=at(end), k=at(back);
-        const points=[at(offset)];
-        for(let j=1;j<pts.length;j++)if(j*64>offset&&j*64<back)points.push(at(j*64));
-        points.push(k);
-        g.children[0].setAttribute('d',line(points));
-        g.children[1].setAttribute('d',line([[k[0]+d.y*15,k[1]-d.x*15],h,[k[0]-d.y*15,k[1]+d.x*15]])+' Z');
+        const t=Math.min(1,(now-start)/duration);
+        const offset=travel*t*(.72+.28*t);
+        shaft.setAttribute('stroke-dashoffset',-offset);
+        tip.setAttribute('transform',tipTransform(head,d,offset));
         if(t<1)requestAnimationFrame(frame);else resolve();
       };
       requestAnimationFrame(frame);
