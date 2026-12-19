@@ -88,3 +88,27 @@ body { background:#faf9f6; }
 .fuga-audio { display:grid; grid-template-columns:1fr; gap:7px; padding:0 0 14px; }
 .fuga-audio label { display:flex; justify-content:space-between; color:var(--muted); font-size:14px; }
 .fuga-audio input { width:100%; accent-color:var(--fg); min-height:28px; margin:0; cursor:pointer; }
+
+
+/* Compact scoreboard, subordinate to the board. */
+.fuga-scorebar { grid-column:1/-1; display:grid; grid-template-columns:1.25fr 1fr .8fr 1.2fr; gap:4px; width:100%; max-width:520px; justify-self:center; padding:2px 0 3px; }
+.fuga-scorebar > div { min-width:0; display:grid; justify-items:center; gap:0; }
+.fuga-scorebar span,.fuga-result > span { color:var(--muted); font-size:11px; }
+.fuga-scorebar strong { font-size:clamp(14px,3.5vw,19px); line-height:1.15; font-variant-numeric:tabular-nums; letter-spacing:-.03em; white-space:nowrap; }
+.fuga-score-main strong { color:var(--accent); }
+.fuga-result { display:grid; gap:3px; justify-items:center; }
+.fuga-result b { font-size:clamp(28px,7vw,56px); color:var(--accent); font-variant-numeric:tabular-nums; line-height:1; letter-spacing:-.055em; }
+.fuga-result p { margin:0; color:var(--muted); font-size:13px; }
+#result-record { color:var(--accent); font-weight:600; }
+.fuga-record-list { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin:0 0 14px; font-size:14px; }
+.fuga-record-list dt { color:var(--muted); }
+.fuga-record-list dd { margin:0; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
+@media (orientation:landscape) and (max-height:500px) {
+  .fuga-top { gap:5px; }
+  .fuga-scorebar { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:5px; }
+  .fuga-scorebar strong { font-size:14px; }
+  .fuga-win { gap:7px; }
+  .fuga-result b { font-size:30px; }
+  .fuga-result p { font-size:11px; }
+}
+@media (max-height:360px) { .fuga-win { gap:5px; } .fuga-win strong { font-size:21px; } }
