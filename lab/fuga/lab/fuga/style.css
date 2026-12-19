@@ -112,3 +112,11 @@ body { background:#faf9f6; }
   .fuga-result p { font-size:11px; }
 }
 @media (max-height:360px) { .fuga-win { gap:5px; } .fuga-win strong { font-size:21px; } }
+
+
+/* A short typographic response, without covering the board. */
+#score.score-gain { animation:fuga-score-gain .38s ease-out; }
+#score.score-loss { animation:fuga-score-loss .34s ease-out; }
+@keyframes fuga-score-gain { 0% { transform:scale(1.22); } 100% { transform:scale(1); } }
+@keyframes fuga-score-loss { 0% { color:var(--warning); } 100% { color:var(--accent); } }
+@media (prefers-reduced-motion:reduce) { #score.score-gain,#score.score-loss { animation:none; } }

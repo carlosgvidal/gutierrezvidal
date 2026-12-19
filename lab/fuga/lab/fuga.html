@@ -6,7 +6,7 @@
   <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
   <meta name="description" content="FUGA: un rompecabezas de flechas y trayectorias.">
   <meta name="theme-color" content="#FAF9F6">
-  <meta name="fuga-version" content="8">
+  <meta name="fuga-version" content="9">
   <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <link rel="icon" href="../../../public/assets/favicon.ico" sizes="any">
   <meta property="og:title" content="FUGA · Carlos Adolfo Gutiérrez Vidal">
@@ -14,7 +14,7 @@
   <meta property="og:url" content="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
-  <link rel="stylesheet" href="fuga/style.css?v=8">
+  <link rel="stylesheet" href="fuga/style.css?v=9">
 </head>
 <body>
   <main class="fuga" id="fuga" aria-labelledby="game-title">
@@ -31,7 +31,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
       <div class="fuga-scorebar" aria-label="Desempeño de la partida">
-        <div class="fuga-score-main"><span>Puntos</span><strong id="score">10,000</strong></div>
+        <div class="fuga-score-main"><span>Puntos <span id="score-factor">×1</span></span><strong id="score">0</strong></div>
         <div><span>Tiempo</span><strong id="timer">00:00</strong></div>
         <div><span>Errores</span><strong id="errors">0</strong></div>
         <div><span>Récord</span><strong id="record">—</strong></div>
@@ -53,7 +53,7 @@
           <b id="final-score">—</b>
           <p id="result-detail"></p>
           <p id="result-bonus"></p>
-          <p id="result-record"></p>
+          <p id="result-record"></p><p id="result-next" hidden></p>
         </div>
         <button type="button" id="advance">Siguiente nivel →</button>
       </div>
@@ -103,6 +103,12 @@
           <dt>Mejor racha</dt><dd id="record-best-streak">0</dd>
         </dl>
       </details>
+      <details id="legacy-records" hidden>
+        <summary>Récords anteriores (v8)</summary>
+        <p id="legacy-totals"></p>
+        <p>Escala anterior de 10,000 puntos. Se conserva aparte de la puntuación actual.</p>
+        <dl class="fuga-record-list" id="legacy-list"></dl>
+      </details>
       <details class="fuga-settings">
         <summary>Accesibilidad</summary>
         <div class="fuga-options">
@@ -118,15 +124,16 @@
       </details>
       <details>
         <summary>Cómo jugar</summary>
-        <p>Toca una flecha para retirarla si tiene salida libre. Cada nivel suma una flecha.</p>
+        <p>Toca una flecha para retirarla si tiene salida libre. Los niveles pasan de 3 a 60 flechas, de tres en tres. En Infinito, la siguiente partida suma 1, 3 o 5 flechas según tu desempeño, hasta 60.</p>
         <p>Tu avance y tus récords se guardan en este dispositivo.</p>
-        <p>Comienzas con 10,000 puntos. Pierdes hasta 5 por segundo (menos en tableros grandes), 150 por cada salida bloqueada y 100 por cada pista o movimiento deshecho. Terminar suma 500; hacerlo sin errores, pistas ni deshacer suma otros 1,000.</p>
-        <p>El tiempo corre mientras la página está visible, incluidas las opciones. Se detiene durante las animaciones de salida y al resolver el tablero. Reiniciar comienza una partida nueva.</p>
+        <p>Comienzas en cero. Cada flecha liberada suma 100 puntos y cada giro de su trayectoria añade 25. Una salida bloqueada resta 50, una pista 75 y deshacer revierte la ganancia de la flecha y cuesta 100. Despejar el tablero suma 300; una partida perfecta, otros 500. El tiempo sólo determina una bonificación final de velocidad. El multiplicador de dificultad (×1 a ×4) se aplica a ganancias y penalizaciones.</p>
+        <p>La puntuación no baja por esperar. El tiempo corre mientras la página está visible, incluidas las opciones. Se detiene durante las animaciones de salida y al resolver el tablero. Reiniciar comienza una partida nueva.</p>
       </details>
     </dialog>
     <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
-  <script type="module" src="fuga/game.mjs?v=8"></script>
+  <script type="module" src="fuga/game-v9.mjs"></script>
 </body>
 </html>
+
 
