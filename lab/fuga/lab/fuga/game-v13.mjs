@@ -3,7 +3,7 @@ import {layout,profile} from './composition.mjs?v=16';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,activePieces,DIRECTIONS,LEVEL_COUNT,MAX_PIECES,initialCount} from './engine-v9.mjs';
-import {createSound,compose} from './sound-v13.mjs?v=19';
+import {createSound,compose} from './sound-v13.mjs?v=20';
 import {names,form} from './forms.mjs';
 import {freshAttempt,points,difficultyStep,registerResult,formatTime,credit} from './score-v10.mjs';
 const $=id=>document.getElementById(id);

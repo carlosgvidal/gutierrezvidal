@@ -134,8 +134,56 @@ function counterpoint(notes,context,opening,period,final){
   return compact;
 }
 
+// Trade the player's first statement between two instruments. Use the
+// existing answer slots so a rest stays a rest even in a fast passage.
+const partners={
+  direccion:'reed',inscripcion:'pluck',fractura:'tine',
+  serie:'bar',suspension:'vibra',deriva:'bow'
+};
+function dialogue(notes,s,motif,index,history,final){
+  const {family='direccion',x,size,gap=650}=s;
+  const partner=partners[family]||partners.direccion;
+  const pan=clamp(2*(x??0)/Math.max(1,(size??2)-1)-1,-1,1)*.32;
+  const unit=motif.unit;
+  const answer=notes.find(n=>n.role==='answer');
+  if(!final && answer && index>=unit){
+    const source=history[s.turn-unit];
+    const pivot=history[s.turn-index].scaleDegree;
+    // Mirror the played intervals around the first pitch of this phrase.
+    const root=52+(s.keyShift??0)+(voices[family]||voices.direccion).shift;
+    let midi=root+pitch(2*pivot-source.scaleDegree);
+    while(midi<45)midi+=12;
+    while(midi>76)midi-=12;
+    answer.midi=midi;
+    answer.timbre=partner;
+    answer.amp*=1.12;
+    answer.pan=-source.pan;
+  }
+  if(final && history.length>=2){
+    // Let the first two or three gestures return in reverse, resolving
+    // onto the original pitch. Keep the family's own closing chord.
+    const last=notes.at(-1);
+    const count=Math.min(history.length,3);
+    const step=clamp(gap/3200,.115,.24);
+    const end=last.at+step;
+    const echo=history.slice(0,count).reverse().map((voice,k)=>({
+      role:'return',midi:voice.midi,timbre:partner,pan:-voice.pan,
+      at:end+k*step,amp:(k===count-1?.077:.058)*(.7+.3*rise(gap,200,580)),
+      decay:k===count-1?1.12:.54
+    }));
+    notes.push(...echo);
+  }
+  for(const n of notes){
+    if(n.pan!==undefined)continue;
+    if(!n.role)n.pan=final?pan*.5:pan;
+    else if(n.role==='answer'||n.role==='return')n.pan=-pan;
+    else n.pan=n.role==='continuity'?.18*Math.sign(n.at-.04):0;
+  }
+  return pan;
+}
+
 export function compose(strokes,total){
-  const opening=[];
+  const history=[];
   const period=10+Math.round((strokes[0]?.space||0)*5);
   let center=0,previous,first,motif,origin=0;
   return strokes.map((s,i)=>{
@@ -163,10 +211,12 @@ export function compose(strokes,total){
     const context={...s,gap:weight?sum/weight:s.gap,turn:i,degree,center,density,previous,first};
     const notes=score(i+1===total?'win':'move',context);
     arrange(notes,context,motif,index,total);
-    previous={degree,midi:notes[0].midi,timbre:notes[0].timbre};
+    const pan=dialogue(notes,context,motif,index,history,i+1===total);
+    previous={degree,scaleDegree:degree+center,midi:notes[0].midi,timbre:notes[0].timbre,pan};
+    history.push(previous);
     first??=previous;
-    if(i<5)opening.push(previous);
-    return {gap:s.gap,notes:counterpoint(notes,context,opening,period,i+1===total)};
+
+    return {gap:s.gap,notes:counterpoint(notes,context,history.slice(0,5),period,i+1===total)};
   });
 }
 export function score(event,{family='direccion',keyShift=0,pace=1,space=0,turn=0,
@@ -311,11 +361,17 @@ export function createSound() {
     const osc=ctx.createBufferSource(),gain=ctx.createGain();
     osc.buffer=data;
     gain.gain.value=spec.amp;
-    osc.connect(gain);gain.connect(compressor);
+    osc.connect(gain);
+    const stereo=spec.pan && ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if(stereo){
+      stereo.pan.value=spec.pan;
+      gain.connect(stereo);
+      stereo.connect(compressor);
+    }else gain.connect(compressor);
     const onset=start+spec.at;
     const voice={osc,gain,onset,end:onset+data.duration,role:spec.role,amp:spec.amp};
     active.add(voice);
-    osc.onended=()=>{active.delete(voice);osc.disconnect();gain.disconnect();};
+    osc.onended=()=>{active.delete(voice);osc.disconnect();gain.disconnect();stereo?.disconnect();};
     osc.start(start+spec.at);
   }
   // Merge pending attacks from overlapping phrases. A future voice is never

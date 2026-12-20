@@ -116,3 +116,22 @@ const endings=new Set(families.map(family=>{
 }));
 assert.equal(endings.size,3);
 console.log('Narrow touch targets, ties, arcs, fast voices, motif and cadences OK');
+
+for(const family of families){
+  const path=Array.from({length:18},(_,i)=>({
+    family,x:i%8,y:4,orientation:i%4,length:12,gap:500,space:.5,size:12
+  }));
+  const line=compose(path,18);
+  const voice=i=>line[i].notes.find(n=>n.role==='answer');
+  assert.notEqual(voice(4).timbre,voice(0).timbre);
+  assert.equal(voice(4).pan,-line[0].notes[0].pan);
+  assert.ok(line.flatMap(p=>p.notes).every(n=>Math.abs(n.pan)<=.32));
+  for(const length of [3,6,9,18]){
+    const take=compose(path.slice(0,length),length);
+    const echo=take.at(-1).notes.filter(n=>n.role==='return');
+    const subject=take.slice(0,Math.min(length-1,3)).reverse();
+    assert.deepEqual(echo.map(n=>n.midi),subject.map(p=>p.notes[0].midi));
+    assert.ok(echo.every((n,i)=>!i||n.at>echo[i-1].at));
+  }
+}
+console.log('Instrument exchanges, stereo placement and reversed endings OK');
