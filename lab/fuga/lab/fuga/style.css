@@ -1,7 +1,7 @@
 /* FUGA: the board is the page. Options live in a dialog, not below it. */
 * { box-sizing:border-box; }
-html { min-height:100%; }
-body.fuga-page { background:var(--paper); display:flex; flex-direction:column; min-height:100vh; min-height:100dvh; }
+html,body { margin:0; width:100%; height:100%; overflow:hidden; }
+body { background:#f6f4ee; }
 .fuga {
   --fg:#323c3f; --bg:#f6f4ee; --board:#f0ede4; --ink:#46545a; --line:#d2cfc4; --muted:#60635e;
   --accent:#006c73; --tint:#d6e6e1; --warning:#a13e27; --stroke:7; --tip-scale:1;
@@ -246,32 +246,3 @@ body.fuga-page { background:var(--paper); display:flex; flex-direction:column; m
   .fuga[data-palette="Oliva"] { --board:#e8e9dc; --ink:#48583d; --bg:#f5f5ed; }
   .fuga[data-palette="Nocturno"] { --board:#202a30; --ink:#b9c9c7; --bg:#172126; }
 }
-
-/* Editorial integration: the site header owns navigation. */
-.fuga-page .fuga { --fg: #161616; --bg: var(--paper); --board:#f1efe9; --line:#c9c6be; --muted:#595650; --accent:#006c73; --ink:#343b3d; flex:1; width:min(100%,var(--max)); margin-inline:auto; height:auto; min-height:0; font-family:var(--sans); }
-.fuga-page .fuga.is-dark { --fg:#d9ded8; --bg:#1e2629; --board:#273235; --ink:#bec9c3; --line:#475557; --muted:#abb6b2; --accent:#72d4d1; }
-.fuga-page .fuga h1 { font-family:var(--sans); font-weight:400; letter-spacing:-.045em; }
-.fuga-page .fuga-scorebar strong { font-family:var(--sans); font-weight:400; }
-.fuga-page .fuga-board,.fuga-page .fuga-menu,.fuga-page .fuga-win { border-radius:0; box-shadow:none; }
-.fuga-page .fuga button,.fuga-page .fuga select,.fuga-page .fuga-modes { border-radius:2px; }
-.fuga-page .fuga-back { width:auto; height:44px; border:0; border-radius:0; font-size:11px; text-transform:uppercase; margin:0; }
-.fuga-page .fuga-secondary,.fuga-page #share,.fuga-page #palette-help { display:none!important; }
-.fuga-page .fuga-scorebar { grid-template-columns:1fr 1fr 1fr; }
-.fuga-page .fuga-scorebar > div:last-child { display:none; }
-.fuga-page .fuga-stage { min-height: min(62vw, 420px); }
-.fuga-page .fuga-status { min-height:1.5em; }
-@media (min-width:840px) and (min-height:501px) and (min-aspect-ratio:6/5) { .fuga-page .fuga { grid-template-columns: minmax(220px, .65fr) minmax(0,1.35fr); min-height:calc(100dvh - 80px); } .fuga-page .fuga-scorebar { grid-template-columns:1fr 1fr; } }
-@media (max-width:839px), (max-aspect-ratio:6/5) { .fuga-page .fuga { grid-template-rows:auto minmax(0,1fr) auto; min-height:calc(100dvh - 80px); } .fuga-page .fuga-stage { min-height:min(85vw, 55dvh); } .fuga-page .fuga-identity { flex-wrap:wrap; } }
-@media (orientation:landscape) and (max-height:500px) { .fuga-page .fuga { grid-template-rows:minmax(0,1fr); min-height:320px; } }
-
-/* Give the size-contained board a definite available height. */
-.fuga-page .fuga { flex:none; height:calc(100dvh - 80px); min-height:560px; }
-@media (min-width:840px) and (min-height:501px) and (min-aspect-ratio:6/5) { .fuga-page .fuga { grid-template-columns:minmax(210px,.48fr) minmax(0,1.52fr); gap:0 clamp(20px,3vw,48px); } }
-@media (max-width:839px), (max-aspect-ratio:6/5) { .fuga-page .fuga { min-height:520px; } }
-@media (orientation:landscape) and (max-height:500px) { .fuga-page .fuga { min-height:320px; } .fuga-page .fuga-stage { min-height:0; } }
-.fuga-page .fuga[data-palette="Nocturno"] { --fg:#d9ded8; --bg:#172126; --board:#202a30; --ink:#b9c9c7; --line:#475557; --muted:#abb6b2; --accent:#72d4d1; }
-@media (forced-colors:active) { .fuga-page .fuga,.fuga-page .fuga.is-dark,.fuga-page .fuga[data-palette="Nocturno"] { --ink:CanvasText; --fg:CanvasText; --bg:Canvas; --board:Canvas; --line:CanvasText; --accent:Highlight; --tint:Canvas; --muted:CanvasText; --warning:Highlight; } }
-
-.fuga.is-contemplative :is(.fuga-scorebar,#chain,.fuga-result,#unlocked) { display:none!important; }
-.fuga.is-contemplative #contemplative { background:var(--fg); color:var(--bg); }
-@media (prefers-reduced-motion:no-preference) { .fuga-win.reveal { animation:unveil .28s .15s both; } .fuga-win.reveal .fuga-result { animation:unveil .24s .3s both; } }
