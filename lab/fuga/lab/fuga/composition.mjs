@@ -162,12 +162,16 @@ function build(n,count,seed,family,version){
   const opened=pieces.filter(p=>p.stops.length===1&&p.stops[0]===pieces[0]);
   const outside=opened.filter(p=>depth(n,p.cells.at(-1))<depth(n,pieces[0].cells.at(-1)));
   const chain=1+Math.max(...stages.values());
-  const rank=Math.min(2,outside.length)*3+Math.min(3,opened.length)*2-
+  // Favor successive unlocks over a broad field of immediately free pieces.
+  const branches=new Set(pieces.filter(p=>p.stops.length===1).map(p=>p.stops[0])).size;
+  const challenge=version>=16&&count>=12?
+    .6*branches+.65*chain-4*Math.abs(start.length-(2+count/24)):0;
+  const rank=challenge+Math.min(2,outside.length)*3+Math.min(3,opened.length)*2-
     Math.abs(chain-(2+count*.37))*.85-Math.abs(start.length-(2+count/12))*1.4+
     (drift?curves.length*2:0)+(serial?pieces.filter(p=>p.bar).length:0);
   return {n,pieces,rank,reserved,grid,curves,stages};
 }
-export function layout(count,seed,version=14){
+export function layout(count,seed,version=16){
   const family=familyOf(seed),rng=random(seed+'/tails');
   let best=null;
   const area={deriva:5.2,inscripcion:5.1,serie:5.2,direccion:4.6,fractura:5.6,suspension:6.9}[family];
@@ -175,7 +179,7 @@ export function layout(count,seed,version=14){
     const n=Math.max(10,Math.ceil(Math.sqrt(count*area+27)))+Math.floor(i/12);
     const b=build(n,count,seed+'/'+i,family,version);
     if(b&&(!best||b.rank>best.rank))best=b;
-    if(i>=11&&best&&best.rank>1)break;
+    if(i>=(version>=16&&count>=12?23:11)&&best&&best.rank>1)break;
   }
   if(!best)return legacyLayout(count,seed,family==='deriva'||family==='inscripcion');
   const {n,pieces,reserved,grid,curves,stages}=best;

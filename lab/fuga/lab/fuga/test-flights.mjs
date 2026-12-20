@@ -21,7 +21,7 @@ const formsMode=new El("button");formsMode.dataset.mode="forms";root.append(form
 let now=0,tick;
 Object.defineProperty(globalThis,'performance',{value:{now:()=>now}, configurable:true});
 globalThis.document={getElementById:$,createElement:t=>new El(t),createElementNS:(ns,t)=>new El(t),hidden:false,events:{},addEventListener(k,fn){this.events[k]=fn;}};
-globalThis.window={addEventListener(){}};
+globalThis.window={confirm:()=>true,addEventListener(){}};
 globalThis.matchMedia=()=>({matches:false});
 globalThis.requestAnimationFrame=fn=>queueMicrotask(()=>{now+=100;fn(now)});
 globalThis.setInterval=fn=>{tick=fn;};
@@ -85,3 +85,49 @@ globalThis.matchMedia=()=>({matches:true});
 tap(1);assert.equal(flights(),0);
 assert.equal($('remaining').textContent,'17 flechas');
 console.log('Concurrent exits, duplicate, undo, restart, finish, board switch, reduced motion OK');
+
+// A repeated request does not spend another hint or reset the clock.
+const current=()=>state().attempts['classic-6'];
+$('hint').events.click();$('hint').events.click();
+assert.equal(current().hints,1);
+$('menu').events.click();
+const elapsed=current().elapsed;
+now+=9000;tick();
+$('close-menu').events.click();tick();
+assert.equal(current().elapsed,elapsed);
+window.confirm=()=>false;
+$('reset').events.click();
+assert.equal(current().hints,1);
+assert.equal(state().plays['classic-6'].length,1);
+window.confirm=()=>true;
+$('reset').events.click();
+assert.equal(current().hints,0);
+assert.equal(state().plays['classic-6'].length,0);
+const boardEvents=$('board').events;
+$('art').getBoundingClientRect=()=>({left:0,top:0,width:350});
+const touch={pointerType:'touch',pointerId:9,isPrimary:true,clientX:40,clientY:60};
+boardEvents.pointerdown(touch);
+boardEvents.pointermove({...touch,clientX:80});
+boardEvents.pointerup(touch);
+boardEvents.pointerdown(touch);boardEvents.pointercancel(touch);boardEvents.pointerup(touch);
+assert.equal(current().errors,0);
+assert.equal(state().plays['classic-6'].length,0);
+let stopped=false;
+boardEvents.click({detail:1,pointerType:'touch',stopPropagation(){stopped=true;}});
+assert.ok(stopped);
+console.log('Pause, single hint charge, restart, drag and synthetic click OK');
+const {layout}=await import('./composition.mjs');
+const {choices}=await import('./remix.mjs');
+const example=layout(18,'level6'),done=[];
+for(let i=0;i<2;i++){
+  const piece=choices(example,done)[0];
+  const [x,y]=piece.cells.at(-1);
+  const event={...touch,clientX:(x+.5)*350/example.n,clientY:(y+.5)*350/example.n};
+  boardEvents.pointerdown(event);
+  boardEvents.pointerup({...event,clientY:event.clientY+2});
+  done.push(piece.id);
+  assert.deepEqual(state().plays['classic-6'],done);
+  now+=5300;
+}
+assert.ok(current().gaps[1]>1800&&current().gaps[1]<4200);
+console.log('Finger movement, successful taps and compressed pauses OK');

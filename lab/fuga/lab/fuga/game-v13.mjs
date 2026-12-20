@@ -1,10 +1,11 @@
-import {layout,profile} from './composition.mjs?v=14';
+import {touchTarget} from './touch.mjs';
+import {layout,profile} from './composition.mjs?v=16';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,activePieces,DIRECTIONS,LEVEL_COUNT,MAX_PIECES,initialCount} from './engine-v9.mjs';
-import {createSound,compose} from './sound-v13.mjs?v=15';
+import {createSound,compose} from './sound-v13.mjs?v=16';
 import {names,form} from './forms.mjs';
-import {freshAttempt,points,tier,penalty,bonuses,difficultyStep,registerResult,formatTime,credit,chainFactor} from './score-v10.mjs';
+import {freshAttempt,points,penalty,bonuses,difficultyStep,registerResult,formatTime,credit,chainFactor} from './score-v10.mjs';
 const $=id=>document.getElementById(id);
 const root=$('fuga'), cells=$('cells'), art=$('art'), status=$('status'), list=$('piece-list');
 const KEY='gv-fuga-v9';
@@ -66,7 +67,6 @@ if(!Number.isInteger(state.palette)||state.palette<0||state.palette>5)state.pale
 let attempt, recordKey, recordLabel, clockStart=null, newRecord=false;
 const number=n=>n.toLocaleString('es-MX');
 const scoreNow=()=>points(attempt,board,removed);
-const multiplier=count=>'×'+tier(count).factor.toLocaleString('es-MX');
 let feedbackTimer;
 function flashScore(message,delta){
   say(message);
@@ -79,43 +79,7 @@ function flashScore(message,delta){
   }
   clearTimeout(feedbackTimer);
   const key=playKey;
-  feedbackTimer=setTimeout(()=>{if(playKey===key&&status.textContent===message&&!attempt.finished)say('Retira las flechas con salida libre.');},1600);
-}
-function recordName(key){
-  if(key.startsWith('form-'))return names[Number(key.slice(5))];
-  if(key.startsWith('classic-'))return 'Nivel '+key.slice(8).replace(/-mix-(\d+)$/,(_,i)=>' · '+(Number(i)+1));
-  if(key.startsWith('daily-'))return 'Diario · '+key.slice(6)+' flechas';
-  if(key.startsWith('free-'))return key.slice(5).replace(/-(\d+)$/,' · $1 flechas');
-  return key;
-}
-function showLegacyRecords(){
-  const previous12=Object.entries(state.records).filter(([k,r])=>k.startsWith('v12-')&&Number.isFinite(r?.score));
-  $('archive12').hidden=!previous12.length;
-  fillArchive('list12',previous12.map(([k,r])=>[k.slice(4),r]));
-  const previous11=Object.entries(state.records).filter(([k,r])=>k.startsWith('v11-')&&Number.isFinite(r?.score));
-  $('archive11').hidden=!previous11.length;
-  fillArchive('list11',previous11.map(([k,r])=>[k.slice(4),r]));
-  const previous10=Object.entries(state.records).filter(([k,r])=>k.startsWith('v10-')&&Number.isFinite(r?.score));
-  $('archive10').hidden=!previous10.length;
-  fillArchive('list10',previous10.map(([k,r])=>[k.slice(4),r]));
-  const previous=Object.entries(state.records).filter(([k,r])=>!k.startsWith('v14-')&&!k.startsWith('v13-')&&!k.startsWith('v12-')&&!k.startsWith('v11-')&&!k.startsWith('v10-')&&Number.isFinite(r?.score));
-  $('previous').hidden=!previous.length;
-  fillArchive('previous-list',previous);
-  const records=Object.entries(legacy?.records||{}).filter(([,r])=>r&&Number.isFinite(r.score));
-  const total=legacy?.totals?.solved||0;
-  $('legacy-records').hidden=!records.length&&!total;
-  if($('legacy-records').hidden)return;
-  $('legacy-totals').textContent=number(total)+' partidas resueltas · '+number(legacy?.totals?.perfect||0)+' perfectas';
-  fillArchive('legacy-list',records);
-}
-function fillArchive(id,records){
-  const rows=[];
-  for(const [key,r] of records){
-    const dt=document.createElement('dt');dt.textContent=recordName(key);
-    const dd=document.createElement('dd');dd.textContent=number(r.score)+(Number.isFinite(r.elapsed)?' · '+formatTime(r.elapsed):'');
-    rows.push(dt,dd);
-  }
-  $(id).replaceChildren(...rows);
+  feedbackTimer=setTimeout(()=>{if(playKey===key&&status.textContent===message&&!attempt.finished)say('');},1600);
 }
 const palettes=[
   ['Grafito','#f0ede4','#46545a',0],['Sumi','#e8e4da','#393d39',1],
@@ -195,7 +159,7 @@ function syncClock(){
   clockStart=null;
 }
 function resumeClock(){
-  if(attempt&&!attempt.finished&&!document.hidden&&!flights.size&&clockStart===null)clockStart=performance.now();
+  if(attempt&&!attempt.finished&&!document.hidden&&!menu.open&&!flights.size&&clockStart===null)clockStart=performance.now();
 }
 function checkpoint(){
   if(!attempt)return;
@@ -206,26 +170,20 @@ function renderScore(){
   const record=state.records[recordKey];
   $('score').textContent=number(scoreNow());
   const count=board.pieces.length;
-  $('score-factor').textContent=multiplier(count);
-  $('chain').hidden=!attempt.chain;
-  $('chain').textContent='Serie '+attempt.chain+' · ×'+chainFactor(attempt.chain);
-  $('timer').textContent=formatTime(attempt.elapsed);
-  $('errors').textContent=number(attempt.errors);
-  $('record').textContent=record?number(record.score):'—';
   $('record-group').textContent=recordLabel;
   $('record-best').textContent=record?number(record.score):'—';
   $('record-time').textContent=record?formatTime(record.elapsed):'—';
   for(const [id,key] of [['solved','solved'],['perfect','perfect'],['streak','streak'],['best-streak','bestStreak']])
     $('record-'+id).textContent=number(state.totals[key]);
   if(attempt.finished){
-    $('final-score').textContent=number(scoreNow());
+    $('final-score').textContent=number(scoreNow())+' puntos';
     $('result-detail').textContent=formatTime(attempt.elapsed)+' · '+attempt.errors+' '+(attempt.errors===1?'error':'errores')+' · '+(board.pieces.length+attempt.errors+attempt.undos*2)+' movimientos';
     const b=bonuses(attempt,count);
     $('result-bonus').textContent='+'+number(b.finish)+' resolución'+(b.perfect?' · +'+number(b.perfect)+' perfecta':'')+(b.speed?' · +'+number(b.speed)+' velocidad':'');
     const step=state.mode==='free'?Math.min(MAX_PIECES-count,difficultyStep(attempt,count)):0;
     $('result-next').textContent=state.mode==='free'?(step>0?'Siguiente tablero: '+(count+step)+' flechas (+'+step+').':'Siguiente tablero: '+MAX_PIECES+' flechas.'):'';
     $('result-next').hidden=state.mode!=='free';
-    $('result-record').textContent=newRecord?'Nuevo récord personal.':'';
+    $('result-record').textContent=newRecord?'Nuevo récord personal.':record?'Récord personal · '+number(record.score)+' puntos':'';
   }
 }
 function setupAttempt(){
@@ -237,7 +195,7 @@ function setupAttempt(){
   }
   lastStroke=null;
   const gaps=attempt.gaps;
-  attempt.gaps=removed.map((_,i)=>Number.isFinite(gaps?.[i])?Math.max(100,Math.min(1800,gaps[i])):650);
+  attempt.gaps=removed.map((_,i)=>Number.isFinite(gaps?.[i])?Math.max(100,Math.min(4200,gaps[i])):650);
   attempt.finished=active().length===0;
   // Only a newly completed attempt may update records.
   state.attempts[playKey]=attempt;
@@ -255,12 +213,14 @@ function setupAttempt(){
 const flights=new Set();
 let pendingFocus=false;
 let board,removed=[],playKey,marked=null,markBlocked=false,markProblem=null;
-function say(message){
-  status.textContent=message;
-  $('list-status').textContent=message;
+function say(message,accessible=message){
+  status.classList.toggle('quiet',!message);
+  status.textContent=accessible;
+  $('list-status').textContent=accessible;
 }
-function closeMenu(){if(menu.open)menu.close();}
-$('menu').addEventListener('click',()=>{menu.showModal();});
+function closeMenu(){if(menu.open){menu.close();resumeClock();}}
+menu.addEventListener('close',resumeClock);
+$('menu').addEventListener('click',()=>{syncClock();lastStroke=null;save();menu.showModal();});
 $('close-menu').addEventListener('click',closeMenu);
 menu.addEventListener('click',e=>{
   if(e.target!==menu)return;
@@ -324,10 +284,11 @@ listen.addEventListener('click',()=>{
 });
 
 function intro(){
+  if(state.totals.solved||removed.length)return '';
   return board.pieces.some(p=>p.curve)?'Cada flecha sale en línea recta desde la punta.':'Retira las flechas con salida libre.';
 }
 function afterMove(message){
-  if(!active().length)say('Tablero despejado.');
+  if(!active().length)say('', 'Tablero despejado.');
   else say(message||'');
 }
 const point=([x,y])=>[x*64+32,y*64+32];
@@ -410,7 +371,7 @@ function loadBoard(message){
     }else if(resume12){
       board=layout12(count,seed,circle);board.layout=12;
     }else{
-      const version=prior?.layout===13&&saved?.length?13:14;
+      const version=[13,14].includes(prior?.layout)?prior.layout:16;
       board=layout(count,seed,version);board.layout=version;
     }
     if((resume11||resume12)&&mode==='classic'&&state.level>1)
@@ -431,7 +392,7 @@ function loadBoard(message){
   board.profile=profile(playKey,board);
   clearMark();setupAttempt();
   updateChoices();render();
-  afterMove(message||(!removed.length?intro():'Busca una salida libre.'));
+  afterMove(message||intro());
   save();
 }
 function renderArt(){
@@ -470,7 +431,12 @@ function drawPiece(p){
   if(p.curve)g.append(svg('path',{d:path,fill:'none',stroke:'transparent','stroke-width':54,'pointer-events':'stroke','data-piece':p.id,style:'cursor:pointer;touch-action:manipulation'}));
   return g;
 }
+function focusResult(){
+  (listen.disabled?$('advance'):listen).focus({preventScroll:true});
+}
 function render(focus,reveal=false){
+  $('result-more').open=false;
+  $('win').scrollTop=0;
   $('win').classList.toggle('reveal',reveal&&!state.still);
   if(!reveal)$('unlocked').hidden=true;
   const pieces=active(), occupied=new Map();
@@ -498,8 +464,6 @@ function render(focus,reveal=false){
     list.append(b);
   }
   renderArt();
-  $('progress').max=board.pieces.length;
-  $('progress').value=removed.length;
   $('remaining').textContent=pieces.length+' '+(pieces.length===1?'flecha':'flechas');
   $('undo').disabled=!removed.length;$('hint').disabled=!pieces.length;$('reset').disabled=false;
   renderScore();
@@ -508,7 +472,7 @@ function render(focus,reveal=false){
   if(focus){
     const candidates=focus.kind==='list'?[...list.querySelectorAll('button')]:[...cells.querySelectorAll('button')];
     const next=candidates.find(b=>Number(b.dataset.id)===focus.id)||candidates.find(b=>Number(b.dataset.id)>focus.id)||candidates[0];
-    if(next)next.focus({preventScroll:true});else if(!pieces.length&&!flights.size)$('advance').focus({preventScroll:true});
+    if(next)next.focus({preventScroll:true});else if(!pieces.length&&!flights.size)focusResult();
   }
 }
 function updateMark(id,problem=null){
@@ -548,7 +512,7 @@ function launch(p){
       resumeClock();
       if(attempt.finished){
         $('win').hidden=false;
-        if(pendingFocus)$('advance').focus({preventScroll:true});
+        if(pendingFocus)focusResult();
       }
     }
   };
@@ -570,8 +534,11 @@ function remove(id,focus){
   launch(p);
   const before=scoreNow();
   const now=performance.now();
-  attempt.gaps.push(lastStroke===null?650:Math.max(100,Math.min(1800,Math.round(now-lastStroke))));
+  const gap=lastStroke===null?650:Math.max(100,now-lastStroke);
+  const pause=gap<=1800?gap:1800+600*Math.log1p((gap-1800)/600);
+  attempt.gaps.push(Math.min(4200,Math.round(pause)));
   lastStroke=now;
+  delete attempt.hinted;
   credit(attempt);attempt.v10=true;removed.push(id);clearMark();
   const win=active().length===0;
   attempt.finished=win;
@@ -586,15 +553,44 @@ function remove(id,focus){
     if(unlocked)$('unlocked').textContent='Nueva paleta disponible · '+unlocked[0];
     paint();
     play('win',p);updateChoices();
-    say('Tablero despejado. +'+number(Math.max(0,scoreNow()-before))+' puntos.');
-    if(menu.open){closeMenu();pendingFocus=true;if(!flights.size)$('advance').focus({preventScroll:true});}
+    say('', 'Tablero despejado. '+number(scoreNow())+' puntos.');
+    if(menu.open){closeMenu();pendingFocus=true;if(!flights.size)focusResult();}
   }
   else {
     play('move',p);
     const gained=scoreNow()-before;
-    flashScore('Flecha retirada. +'+number(gained)+' puntos.',gained);
+    const factor=chainFactor(attempt.chain);
+    const changed=factor>chainFactor(attempt.chain-1);
+    flashScore(changed?'Serie de '+attempt.chain+' · ×'+factor:'',gained);
+    if(!changed)say('', 'Quedan '+active().length+' flechas. '+number(scoreNow())+' puntos.');
   }
 }
+const surface=$('board');
+let finger=null,suppressClickUntil=0;
+surface.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'){suppressClickUntil=0;return;}
+  suppressClickUntil=performance.now()+800;
+  if(!e.isPrimary||finger){finger=null;return;}
+  finger={id:e.pointerId,x:e.clientX,y:e.clientY,board};
+  surface.setPointerCapture?.(e.pointerId);
+});
+surface.addEventListener('pointermove',e=>{
+  if(finger?.id===e.pointerId&&Math.hypot(e.clientX-finger.x,e.clientY-finger.y)>11)finger=null;
+});
+surface.addEventListener('pointercancel',()=>{finger=null;});
+surface.addEventListener('pointerup',e=>{
+  if(e.pointerType!=='touch')return;
+  suppressClickUntil=performance.now()+700;
+  const start=finger;finger=null;
+  if(!start||start.id!==e.pointerId||board!==start.board||Math.hypot(e.clientX-start.x,e.clientY-start.y)>11)return;
+  const pieces=active(),rect=art.getBoundingClientRect();
+  const id=touchTarget(pieces,board.n,rect,start.x,start.y);
+  if(id!==null && id===touchTarget(pieces,board.n,rect,e.clientX,e.clientY))remove(id,null);
+});
+// Keep keyboard activation and mouse clicks. Discard the synthetic tap click.
+surface.addEventListener('click',e=>{
+  if(e.detail && (e.pointerType==='touch'||performance.now()<suppressClickUntil))e.stopPropagation();
+},true);
 art.addEventListener('click',e=>{if(e.target.dataset.piece)remove(Number(e.target.dataset.piece),null);});
 cells.addEventListener('click',e=>{
   const el=e.target.closest('[data-piece]');if(!el)return;
@@ -608,6 +604,10 @@ list.addEventListener('click',e=>{
 $('hint').addEventListener('click',()=>{
   const p=available(board,removed)[0];
   if(!p)return;
+  if(attempt.hinted===p.id){
+    updateMark(p.id);say('Misma pista, sin costo adicional.');return;
+  }
+  attempt.hinted=p.id;
   syncClock();attempt.chain=0;attempt.hints++;resumeClock();save();renderScore();updateMark(p.id);
   flashScore('Pista: salida libre. −'+number(penalty('hint',board.pieces.length))+' puntos.',-1);
 });
@@ -615,11 +615,18 @@ $('undo').addEventListener('click',()=>{
   if(!removed.length)return;
   clearFlights();
   syncClock();const before=scoreNow();attempt.chain=0;attempt.factors.pop();attempt.undos++;attempt.finished=false;newRecord=false;resumeClock();
+  delete attempt.hinted;
   attempt.gaps.pop();lastStroke=null;
   removed.pop();clearMark();save();render();play('undo');
   flashScore('Flecha recuperada. −'+number(Math.max(0,before-scoreNow()))+' puntos.',-1);
 });
 $('reset').addEventListener('click',()=>{
+  if(removed.length&&!attempt.finished){
+    syncClock();
+    const confirmed=window.confirm('¿Reiniciar el tablero? Se perderán las jugadas de esta partida.');
+    lastStroke=null;
+    if(!confirmed){resumeClock();return;}
+  }
   clearFlights();clearTimeout(feedbackTimer);syncClock();removed=[];clearMark();
   const pre11=!board.layout&&(state.mode!=='forms'||names[state.formIndex]==='Órbitas');
   const replaceOld=(board.layout===11||board.layout===12||board.layout===13)&&state.mode!=='forms'&&playKey!=='classic-1';
@@ -669,7 +676,7 @@ $('advance').addEventListener('click',()=>{
   loadBoard();
   const first=cells.querySelector('button');if(first)first.focus({preventScroll:true});
 });
-applySettings();showLegacyRecords();loadBoard();
+applySettings();loadBoard();
 // The clock is monotonic while visible. Save regularly and on leaving so
 // reloading, changing modes or hiding the tab cannot erase elapsed play.
 setInterval(()=>{if(clockStart!==null){checkpoint();renderScore();}},500);

@@ -97,7 +97,39 @@ function arrange(notes,s,motif,index,total){
   }
 }
 
+// The opening contour returns after 10–15 moves in a different register.
+// Let the second voice take over the answer slot, leaving rests intact.
+function counterpoint(notes,context,opening,period,final){
+  const {turn,family,gap=650}=context;
+  const ensemble=parts[family]||parts.direccion;
+  const cycle=Math.floor(turn/period),offset=turn%period;
+  const answer=notes.find(n=>n.role==='answer');
+  if(!final && cycle && offset<opening.length && answer){
+    const inversion=cycle%2?-1:1;
+    const tonic=opening[0].midi;
+    answer.midi=clamp(tonic+inversion*(opening[offset].midi-tonic)+(cycle%2?0:-12),35,83);
+    answer.at*=cycle%2?1.5:.75;
+    answer.timbre=ensemble.answer;
+    answer.role='return';
+  }
+  if(gap>=480 || final)return notes;
+  const fast=gap<300;
+  const compact=[];
+  for(const n of notes){
+    const lead=!n.role;
+    if(lead && compact.length>=(fast?2:3))continue;
+    if(!lead && n.role==='continuity' && compact.some(m=>m.role==='continuity'))continue;
+    if(fast && n.role==='percussion')continue;
+    compact.push({...n,at:Math.min(n.at,gap*.00092),
+      decay:Math.min(n.decay,lead?(fast?.42:.68):(fast?.24:.38)),
+      amp:n.amp*(lead?1:.78)});
+  }
+  return compact;
+}
+
 export function compose(strokes,total){
+  const opening=[];
+  const period=10+Math.round((strokes[0]?.space||0)*5);
   let center=0,previous,first,motif,origin=0;
   return strokes.map((s,i)=>{
     const density=(total-i)/total;
@@ -118,7 +150,8 @@ export function compose(strokes,total){
     arrange(notes,context,motif,index,total);
     previous={degree,midi:notes[0].midi,timbre:notes[0].timbre};
     first??=previous;
-    return {gap:s.gap,notes};
+    if(i<5)opening.push(previous);
+    return {gap:s.gap,notes:counterpoint(notes,context,opening,period,i+1===total)};
   });
 }
 export function score(event,{family='direccion',keyShift=0,pace=1,space=0,turn=0,
@@ -136,7 +169,8 @@ export function score(event,{family='direccion',keyShift=0,pace=1,space=0,turn=0
   const beat=v.beat*(1+.035*leap)*pace*(1+space*.45)*clamp(gap/650,.68,1.38);
   const decay=curve?1.65+v.decay*.35:bends?Math.min(.49,v.decay):v.decay;
   const instrument={direccion:'felt',inscripcion:'bow',fractura:'metal',serie:'tine',suspension:'field',deriva:'felt'};
-  const timbre=curve?'tine':bends?'metal':instrument[family]||'felt';
+  const corner={direccion:'pluck',inscripcion:'reed',suspension:'phase',deriva:'bar',serie:'pluck',fractura:'metal'};
+  const timbre=curve?(family==='deriva'?'vibra':'tine'):bends?corner[family]||'metal':instrument[family]||'felt';
   const notes=[];
   for(let i=0;i<count;i++){
     const rest=(family==='fractura'&&i>=2?1:0)+(i>=2?space:0);
@@ -148,8 +182,13 @@ export function score(event,{family='direccion',keyShift=0,pace=1,space=0,turn=0
   if(event==='win'){
     const at=Math.max(...notes.map(n=>n.at))+beat;
     const home=first?.midi??base;
-    for(const [i,midi] of [base-12,home+7,home+12,home].entries())
-      notes.push({midi,at:at+i*.145,amp:.095,decay:1.5,timbre:i===3?first?.timbre||timbre:'field'});
+    const open=family==='direccion'||family==='fractura';
+    const suspended=family==='suspension'||family==='inscripcion';
+    const close=open?[home-12,home,home+7]:suspended?[home-12,home+7,home+14]:
+      [base-12,home+7,home+12,home];
+    for(const [i,midi] of close.entries())
+      notes.push({midi,at:at+i*(suspended?.23:.145),amp:.095,decay:suspended?2:1.5,
+        timbre:i===close.length-1?first?.timbre||timbre:'field'});
   }
   return notes;
 }
@@ -258,7 +297,14 @@ export function createSound() {
     osc.buffer=data;
     gain.gain.value=spec.amp;
     osc.connect(gain);gain.connect(compressor);
-    const voice={osc,gain};active.add(voice);
+    // Fade the oldest accompaniment first, including previously scheduled tails.
+    if(active.size>=12){
+      const old=Array.from(active).find(v=>v.secondary)||active.values().next().value;
+      old.gain.gain.setTargetAtTime(.0001,ctx.currentTime,.006);
+      old.osc.stop(ctx.currentTime+.027);
+      active.delete(old);
+    }
+    const voice={osc,gain,secondary:!!spec.role};active.add(voice);
     osc.onended=()=>{active.delete(voice);osc.disconnect();gain.disconnect();};
     osc.start(start+spec.at);
   }

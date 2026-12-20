@@ -90,3 +90,29 @@ for(const note of instruments.values()){
   assert.deepEqual(renderTone(note),samples);
 }
 console.log('15 instruments, deterministic audio, rests and inverted responses OK');
+
+import {touchTarget} from './touch.mjs';
+const parallel=[{id:1,cells:[[1,1],[3,1]]},{id:2,cells:[[1,2],[3,2]]}];
+const quarter={id:3,cells:[[4,3],[4,4]],curve:{x:3,y:4,r:1,angle:0,sign:1,sweep:Math.PI/2}};
+for(const width of [308,348,378,418]){
+  const step=width/21;
+  const hit=(pieces,x,y)=>touchTarget(pieces,21,{width,left:6,top:81},6+(x+.5)*step,81+(y+.5)*step);
+  assert.equal(hit(parallel,2,1.5),null);
+  assert.equal(hit(parallel,2,1.2),1);
+  assert.equal(hit(parallel,2,1.8),2);
+  assert.equal(hit(parallel,2,1-12/step),1);
+  assert.equal(hit(parallel,3.33,2),2);
+  assert.equal(hit(parallel,7,5),null);
+  assert.equal(hit([quarter],3+Math.SQRT1_2,4-Math.SQRT1_2),3);
+  assert.equal(hit([quarter],2,4),null);
+}
+const fast=Array.from({length:24},(_,i)=>({...gestures[i%4],gap:250,space:.4}));
+const short=compose(fast,24);
+assert.ok(short[12].notes.some(n=>n.role==='return'));
+assert.ok(short.slice(0,-1).every(p=>p.notes.every(n=>n.decay<=.42)));
+const endings=new Set(families.map(family=>{
+  const last=score('win',{family,first:{midi:56}});
+  return last.at(-1).midi;
+}));
+assert.equal(endings.size,3);
+console.log('Narrow touch targets, ties, arcs, fast voices, motif and cadences OK');
