@@ -1,8 +1,8 @@
-import {layout,profile} from './composition.mjs';
+import {layout,profile} from './composition.mjs?v=14';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,activePieces,DIRECTIONS,LEVEL_COUNT,MAX_PIECES,initialCount} from './engine-v9.mjs';
-import {createSound} from './sound-v13.mjs';
+import {createSound,compose} from './sound-v13.mjs?v=14';
 import {names,form} from './forms.mjs';
 import {freshAttempt,points,tier,penalty,bonuses,difficultyStep,registerResult,formatTime,credit,chainFactor} from './score-v10.mjs';
 const $=id=>document.getElementById(id);
@@ -98,7 +98,7 @@ function showLegacyRecords(){
   const previous10=Object.entries(state.records).filter(([k,r])=>k.startsWith('v10-')&&Number.isFinite(r?.score));
   $('archive10').hidden=!previous10.length;
   fillArchive('list10',previous10.map(([k,r])=>[k.slice(4),r]));
-  const previous=Object.entries(state.records).filter(([k,r])=>!k.startsWith('v13-')&&!k.startsWith('v12-')&&!k.startsWith('v11-')&&!k.startsWith('v10-')&&Number.isFinite(r?.score));
+  const previous=Object.entries(state.records).filter(([k,r])=>!k.startsWith('v14-')&&!k.startsWith('v13-')&&!k.startsWith('v12-')&&!k.startsWith('v11-')&&!k.startsWith('v10-')&&Number.isFinite(r?.score));
   $('previous').hidden=!previous.length;
   fillArchive('previous-list',previous);
   const records=Object.entries(legacy?.records||{}).filter(([,r])=>r&&Number.isFinite(r.score));
@@ -235,6 +235,9 @@ function setupAttempt(){
   if(!Array.isArray(attempt.factors)||attempt.factors.length!==removed.length){
     attempt.factors=removed.map(()=>1);attempt.chain=0;
   }
+  lastStroke=null;
+  const gaps=attempt.gaps;
+  attempt.gaps=removed.map((_,i)=>Number.isFinite(gaps?.[i])?Math.max(100,Math.min(1800,gaps[i])):650);
   attempt.finished=active().length===0;
   // Only a newly completed attempt may update records.
   state.attempts[playKey]=attempt;
@@ -277,7 +280,49 @@ function context(p){
   const [x,y]=p?.cells.at(-1)||[0,0];
   return {...board?.profile,x,y,curve:!!p?.curve,length:p?trajectory(p).length/64+1:2,chain:attempt?.chain||0,turn:removed.length,level:state.mode==='classic'?state.level:state.mode==='free'?state.freeRound:12,orientation:DIRECTIONS.indexOf(d),bends};
 }
-function play(event,p){audio.play(event,context(p));}
+let lastStroke=null,replayTimer=null;
+const listen=$('listen');
+function refreshListen(){
+  listen.disabled=!state.sound||!state.volume;
+  listen.textContent=listen.disabled?'Activa el sonido para escuchar':
+    replayTimer===null?'Escuchar composición':'Detener composición';
+}
+function stopMusic(){
+  clearTimeout(replayTimer);
+  replayTimer=null;
+  audio.clear();
+  refreshListen();
+}
+function music(){
+  const pieces=new Map(board.pieces.map(p=>[p.id,p]));
+  return compose(removed.map((id,i)=>({
+    ...context(pieces.get(id)),size:board.n,gap:attempt.gaps[i]
+  })),pieces.size);
+}
+function play(event,p){
+  if(event==='win'||event==='move')audio.play(music().at(-1).notes);
+  else audio.play(event,context(p));
+}
+listen.addEventListener('click',()=>{
+  if(replayTimer!==null)return stopMusic();
+  if(listen.disabled||!attempt.finished||!removed.length)return;
+  audio.clear();
+  audio.prepare();
+  const phrases=music();
+  let index=0,due=performance.now(),end=due;
+  function next(){
+    const {notes}=phrases[index++];
+    audio.play(notes);
+    end=Math.max(end,performance.now()+Math.max(...notes.map(n=>n.at+n.decay*1.2))*1000+60);
+    if(index<phrases.length){
+      due+=phrases[index].gap;
+      replayTimer=setTimeout(next,Math.max(0,due-performance.now()));
+    }else replayTimer=setTimeout(()=>{replayTimer=null;refreshListen();},end-performance.now());
+  }
+  next();
+  refreshListen();
+});
+
 function intro(){
   return board.pieces.some(p=>p.curve)?'Cada flecha sale en línea recta desde la punta.':'Retira las flechas con salida libre.';
 }
@@ -298,6 +343,7 @@ function describe(p){
   return 'Flecha hacia '+d.name+'. Punta: fila '+(y+1)+', columna '+(x+1)+'. Trayectoria desde el inicio: '+p.cells.map(([cx,cy])=>'fila '+(cy+1)+', columna '+(cx+1)).join('; ')+'.';
 }
 function applySettings(){
+  refreshListen();
   audio.setEnabled(state.sound);audio.setVolume(state.volume/100);
   $('sound').setAttribute('aria-pressed',String(state.sound));
   $('volume').value=state.volume;$('volume-label').textContent=state.volume+'%';
@@ -364,7 +410,8 @@ function loadBoard(message){
     }else if(resume12){
       board=layout12(count,seed,circle);board.layout=12;
     }else{
-      board=layout(count,seed);board.layout=13;
+      const version=prior?.layout===13&&saved?.length?13:14;
+      board=layout(count,seed,version);board.layout=version;
     }
     if((resume11||resume12)&&mode==='classic'&&state.level>1)
       message='Partida anterior. En Opciones puedes recombinar sin perderla.';
@@ -473,7 +520,7 @@ function updateMark(id,problem=null){
 // and cannot intercept a click or change the result after cancellation.
 function clearFlights(){
   flights.clear();
-  audio.clear();
+  stopMusic();
 }
 function launch(p){
   if(state.still||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -522,6 +569,9 @@ function remove(id,focus){
   syncClock();
   launch(p);
   const before=scoreNow();
+  const now=performance.now();
+  attempt.gaps.push(lastStroke===null?650:Math.max(100,Math.min(1800,Math.round(now-lastStroke))));
+  lastStroke=now;
   credit(attempt);attempt.v10=true;removed.push(id);clearMark();
   const win=active().length===0;
   attempt.finished=win;
@@ -565,13 +615,14 @@ $('undo').addEventListener('click',()=>{
   if(!removed.length)return;
   clearFlights();
   syncClock();const before=scoreNow();attempt.chain=0;attempt.factors.pop();attempt.undos++;attempt.finished=false;newRecord=false;resumeClock();
+  attempt.gaps.pop();lastStroke=null;
   removed.pop();clearMark();save();render();play('undo');
   flashScore('Flecha recuperada. −'+number(Math.max(0,before-scoreNow()))+' puntos.',-1);
 });
 $('reset').addEventListener('click',()=>{
   clearFlights();clearTimeout(feedbackTimer);syncClock();removed=[];clearMark();
   const pre11=!board.layout&&(state.mode!=='forms'||names[state.formIndex]==='Órbitas');
-  const replaceOld=(board.layout===11||board.layout===12)&&state.mode!=='forms'&&playKey!=='classic-1';
+  const replaceOld=(board.layout===11||board.layout===12||board.layout===13)&&state.mode!=='forms'&&playKey!=='classic-1';
   if(pre11||replaceOld){
     save();loadBoard();return;
   }
@@ -580,14 +631,15 @@ $('reset').addEventListener('click',()=>{
   say(intro());
 });
 $('sound').addEventListener('click',()=>{
-  state.sound=!state.sound;applySettings();save();
+  stopMusic();state.sound=!state.sound;applySettings();save();
   if(state.sound)play('preview');
 });
 $('volume').addEventListener('input',e=>{
   state.volume=Number(e.target.value);audio.setVolume(state.volume/100);
+  if(!state.volume)stopMusic();else refreshListen();
   $('volume-label').textContent=state.volume+'%';save();
 });
-$('volume').addEventListener('change',()=>play('preview'));
+$('volume').addEventListener('change',()=>{if(replayTimer===null)play('preview');});
 $('form-choice').addEventListener('change',e=>{state.formIndex=Number(e.target.value);loadBoard();closeMenu();});
 $('remix').addEventListener('click',()=>{
   state.mixes[state.level]=mixTotal();
@@ -621,8 +673,8 @@ applySettings();showLegacyRecords();loadBoard();
 // The clock is monotonic while visible. Save regularly and on leaving so
 // reloading, changing modes or hiding the tab cannot erase elapsed play.
 setInterval(()=>{if(clockStart!==null){checkpoint();renderScore();}},500);
-document.addEventListener('visibilitychange',()=>{checkpoint();renderScore();});
-window.addEventListener('pagehide',()=>{syncClock();save();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopMusic();lastStroke=null;}checkpoint();renderScore();});
+window.addEventListener('pagehide',()=>{stopMusic();lastStroke=null;syncClock();save();});
 window.addEventListener('pageshow',()=>resumeClock());
 
 

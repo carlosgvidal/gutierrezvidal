@@ -15,7 +15,7 @@ export function profile(seed,board){
     keyShift:[0,2,5,7][Math.floor(random(seed+'/key')()*4)],
     pace:.88+.24*random(seed+'/tempo')(),tint:Math.round(28+30*random(seed+'/ink')())};
 }
-function build(n,count,seed,family){
+function build(n,count,seed,family,version){
   const rng=random(seed+'/geometry'),lengths=random(seed+'/lengths'),orient=random(seed+'/directions');
   const flow=pick(DIRECTIONS,orient),vertical=!!flow.y;
   const drift=family==='deriva',serial=family==='serie',axial=family==='direccion';
@@ -24,13 +24,21 @@ function build(n,count,seed,family){
   const arcFirst=drift||nested&&rng()<.45;
   const pieces=[],curves=[],grid=new Map(),reserved=new Set();
   const mid=Math.floor(n/2),offset=rng()<.5?0:-1;
+  // Independent stream keeps the geometry of saved v13 boards intact.
+  const plan=random(seed+'/axis'),modern=version>=14;
+  const axis=modern?Math.round((n-1)*(.33+.34*plan())):mid;
+  const tilt=modern?(plan()<.5?-1:1)*(.32+.24*plan()):.42;
+  const band=Math.max(1,Math.round(n*(.06+.06*plan())));
   // Negative space stays traversable by exit rays.
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const [u,v]=vertical?[y,x]:[x,y];
-    const fault=mid+offset+Math.floor((v-mid)*.42);
+    const fault=axis+offset+Math.floor((v-mid)*tilt);
     if(broken&&(u===fault||n>=13&&u===fault+1)||
-       sparse&&(v===mid||u===mid&&v<mid||u===mid+offset+1&&v>mid)||
-       nested&&Math.abs(u-mid)+Math.abs(v-mid)<=Math.floor(n/8))
+       modern&&axial&&v===axis&&u>n*.2&&u<n*.8||
+       modern&&serial&&v===axis&&u<mid||
+       modern&&drift&&v===Math.round(axis+Math.sin(u*4/n)*band)&&u>mid||
+       sparse&&(v===axis||u===mid&&v<axis||u===mid+offset+1&&v>axis)||
+       nested&&Math.abs(u-axis)+Math.abs(v-mid)<=Math.floor(n/8))
       reserved.add(key([x,y]));
   }
   const free=v=>depth(n,v)>=0&&!reserved.has(key(v));
@@ -101,7 +109,8 @@ function build(n,count,seed,family){
     for(let j=0;j<n&&pieces.length<Math.ceil(count*.55);j++){
       const cells=[];
       for(let k=start;k<n-1-j%3;k++){
-        const v=vertical?[j,k]:[k,j];
+        const row=modern?(axis+1+j)%n:j;
+        const v=vertical?[row,k]:[k,row];
         if(free(v))cells.push(v);else if(cells.length>=3)break;else cells.length=0;
       }
       if(cells.length>=3)put({cells,bar:true});
@@ -158,13 +167,13 @@ function build(n,count,seed,family){
     (drift?curves.length*2:0)+(serial?pieces.filter(p=>p.bar).length:0);
   return {n,pieces,rank,reserved,grid,curves,stages};
 }
-export function layout(count,seed){
+export function layout(count,seed,version=14){
   const family=familyOf(seed),rng=random(seed+'/tails');
   let best=null;
   const area={deriva:5.2,inscripcion:5.1,serie:5.2,direccion:4.6,fractura:5.6,suspension:6.9}[family];
   for(let i=0;i<36;i++){
     const n=Math.max(10,Math.ceil(Math.sqrt(count*area+27)))+Math.floor(i/12);
-    const b=build(n,count,seed+'/'+i,family);
+    const b=build(n,count,seed+'/'+i,family,version);
     if(b&&(!best||b.rank>best.rank))best=b;
     if(i>=11&&best&&best.rank>1)break;
   }

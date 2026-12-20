@@ -52,3 +52,14 @@ const before=shape(b);
 profile('different-key',b);
 assert.deepEqual(shape(layout(18,'level6')),before);
 console.log('20 levels, 696 variants, six families and musical phrases OK');
+
+import {compose} from './sound-v13.mjs';
+const gestures=[1,5,2,8].map((x,i)=>({x,y:3,size:10,orientation:i,length:10,
+  family:'serie',gap:300+i*110}));
+const piece=compose(gestures,4);
+assert.deepEqual(compose(gestures.slice(0,3),4),piece.slice(0,3));
+assert.equal(piece.at(-1).notes.at(-1).midi,piece[0].notes[0].midi);
+assert.notDeepEqual(piece[2],compose([gestures[1],gestures[0],...gestures.slice(2)],4)[2]);
+assert.notEqual(piece[1].notes[1].at,compose([gestures[0],{...gestures[1],gap:1050}],4)[1].notes[1].at);
+assert.deepEqual(piece,compose(JSON.parse(JSON.stringify(gestures)),4));
+console.log('Motif, timing, order, return and reconstruction OK');

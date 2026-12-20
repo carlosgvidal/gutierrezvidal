@@ -27,6 +27,14 @@ globalThis.requestAnimationFrame=fn=>queueMicrotask(()=>{now+=100;fn(now)});
 globalThis.setInterval=fn=>{tick=fn;};
 let old={mode:'classic',level:1,freeRound:1,freeSeed:1,difficulty:'Normal',records:{'classic-1':{score:10000,elapsed:1000}},totals:{solved:1,perfect:1}};
 let db={'gv-fuga-v3':JSON.stringify(old)};globalThis.localStorage={getItem:k=>db[k]??null,setItem:(k,v)=>{db[k]=v;}};
+const tones=[];
+const param=()=>({value:0,setValueAtTime(){},setTargetAtTime(){},cancelScheduledValues(){},exponentialRampToValueAtTime(){}});
+globalThis.AudioContext=class {
+  state='running';currentTime=0;
+  createGain(){return {gain:param(),connect(){}};}
+  createDynamicsCompressor(){return {threshold:{},knee:{},ratio:{},attack:{},release:{},connect(){}};}
+  createOscillator(){return {frequency:{},connect(){},start(t){tones.push([this.frequency.value,t]);},stop(){}};}
+};
 await import('./game-v13.mjs');
 const state=()=>JSON.parse(db['gv-fuga-v9']);
 let queue=[];
@@ -37,12 +45,37 @@ const flights=()=>$('art').children.filter(g=>g.attrs['data-flight']).length;
 tap(2);tap(2);tap(1);assert.equal(flights(),2);
 assert.deepEqual(state().plays['classic-1'],[2,1]);
 $('undo').events.click();run();
-assert.equal(flights(),0);assert.deepEqual(state().plays['classic-1'],[2]);
+assert.equal(flights(),0);assert.deepEqual(state().plays['classic-1'],[2]);assert.equal(state().attempts['classic-1'].gaps.length,1);
 tap(1);$('reset').events.click();run();assert.equal(flights(),0);assert.equal($('score').textContent,'0');
-tap(2);tap(1);tap(3);
+const gaps=()=>state().attempts['classic-1'].gaps;
+assert.deepEqual(gaps(),[]);
+tap(1);
+assert.deepEqual(gaps(),[]);
+tones.length=0;
+tap(2);now+=310;tap(1);now+=600;tap(3);
+assert.deepEqual(gaps(),[650,310,600]);
 assert.equal(flights(),3);assert.equal($('win').hidden,true);
 assert.equal(state().totals.solved,1);
 run();assert.equal($('win').hidden,false);assert.equal(flights(),0);
+const live=tones.splice(0);
+assert.ok(live.length>0 && live.every(([f,t])=>f>0 && t>=0));
+await import('./game-v13.mjs?reloaded');
+const originalTimeout=globalThis.setTimeout;
+let scheduled;
+globalThis.setTimeout=(fn,delay)=>scheduled={fn,delay};
+$('listen').events.click();
+assert.equal($('listen').textContent,'Detener composición');
+for(const delay of [310,600]){
+  assert.equal(scheduled.delay,delay);
+  now+=delay;scheduled.fn();
+}
+globalThis.setTimeout=originalTimeout;
+assert.deepEqual(tones,live);
+document.hidden=true;document.events.visibilitychange();
+assert.equal($('listen').textContent,'Escuchar composición');
+document.hidden=false;document.events.visibilitychange();
+$('listen').events.click();$('listen').events.click();
+assert.equal($('listen').textContent,'Escuchar composición');
 $('reset').events.click();tap(2);
 $('level').events.change({target:{value:6}});run();
 assert.equal($('remaining').textContent,'18 flechas');
