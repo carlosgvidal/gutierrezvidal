@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
   <meta name="description" content="FUGA: un rompecabezas de flechas y trayectorias.">
-  <meta name="theme-color" content="#F6F4EE">
+  <meta name="theme-color" content="#FAF9F6">
   <meta name="fuga-version" content="13">
   <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <link rel="icon" href="../../../public/assets/favicon.ico" sizes="any">
@@ -14,13 +14,15 @@
   <meta property="og:url" content="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
-  <link rel="stylesheet" href="fuga/style.css?v=10">
+  <link rel="stylesheet" href="../../../src/css/site-v2.2.css">
+  <link rel="stylesheet" href="fuga/style.css?v=14">
 </head>
-<body>
+<body class="fuga-page" data-root="../../../">
+  <div data-site-header></div>
   <main class="fuga" id="fuga" aria-labelledby="game-title">
     <header class="fuga-top">
       <div class="fuga-identity">
-        <a class="fuga-back" href="../../../sistema.html" aria-label="Volver a Sistema"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12H4m7-7-7 7 7 7"/></svg></a>
+        <a class="fuga-back" href="../../../sistema.html">Sistema</a>
         <h1 id="game-title">FUGA<span aria-hidden="true">.</span></h1>
       </div>
       <div class="fuga-levelbar">
@@ -59,7 +61,7 @@
         </div>
         <p id="unlocked" hidden></p>
         <button type="button" id="advance">Siguiente nivel →</button>
-        <button type="button" id="share">Compartir resultado</button>
+        <button type="button" id="share" hidden>Compartir resultado</button>
       </div>
     </section>
 
@@ -103,12 +105,12 @@
         <label for="volume">Volumen <output id="volume-label" for="volume">90%</output></label>
         <input type="range" min="0" max="100" step="5" value="90" id="volume">
       </div>
-      <details>
+      <details class="fuga-secondary">
         <summary>Paleta de color</summary>
         <div id="palettes"></div>
         <p id="palette-help"></p>
       </details>
-      <details class="fuga-records">
+      <details class="fuga-records fuga-secondary">
         <summary>Récords personales</summary>
         <dl class="fuga-record-list">
           <dt>Mejor puntuación · <span id="record-group"></span></dt><dd id="record-best">—</dd>
@@ -119,24 +121,24 @@
           <dt>Mejor racha</dt><dd id="record-best-streak">0</dd>
         </dl>
       </details>
-      <details id="archive12" hidden>
+      <details class="fuga-secondary" id="archive12" hidden>
         <summary>Récords de FUGA 12</summary>
         <dl class="fuga-record-list" id="list12"></dl>
       </details>
-      <details id="archive11" hidden>
+      <details class="fuga-secondary" id="archive11" hidden>
         <summary>Récords de FUGA 11</summary>
         <dl class="fuga-record-list" id="list11"></dl>
       </details>
-      <details id="archive10" hidden>
+      <details class="fuga-secondary" id="archive10" hidden>
         <summary>Récords de FUGA 10</summary>
         <dl class="fuga-record-list" id="list10"></dl>
       </details>
-      <details id="previous" hidden>
+      <details class="fuga-secondary" id="previous" hidden>
         <summary>Récords anteriores (v9)</summary>
         <p>Puntuaciones antes de incorporar las series de aciertos.</p>
         <dl class="fuga-record-list" id="previous-list"></dl>
       </details>
-      <details id="legacy-records" hidden>
+      <details class="fuga-secondary" id="legacy-records" hidden>
         <summary>Récords anteriores (v8)</summary>
         <p id="legacy-totals"></p>
         <p>Escala anterior de 10,000 puntos. Se conserva aparte de la puntuación actual.</p>
@@ -157,15 +159,12 @@
       </details>
       <details>
         <summary>Cómo jugar</summary>
-        <p>Toca una flecha para retirarla si tiene salida libre. Puedes retirar otra flecha mientras la anterior sigue en movimiento. En Niveles, Recombinar crea otro tablero con la misma cantidad de flechas. Puedes volver a los anteriores desde el selector. Reiniciar repite el tablero actual. En las curvas, la punta indica la dirección de salida en línea recta. En Infinito, la siguiente partida suma 1, 3 o 5 flechas según tu desempeño, hasta 60.</p>
-        <p>En Formas, las flechas dibujan seis composiciones. El orden en que las liberas cambia la música. En todos los modos, las salidas consecutivas multiplican el valor de cada nueva flecha desde la tercera (×1.25), quinta (×1.5), octava (×2) y duodécima (×3). Puedes pensar sin límite. Un bloqueo, una pista o deshacer interrumpe la serie.</p>
-        <p>Tu avance y tus récords se guardan en este dispositivo.</p>
-        <p>Comienzas en cero. Cada flecha liberada suma 100 puntos y cada giro de su trayectoria añade 25. Una salida bloqueada resta 50, una pista 75 y deshacer revierte la ganancia de la flecha y cuesta 100. Despejar el tablero suma 300; una partida perfecta, otros 500. El tiempo sólo determina una bonificación final de velocidad. El multiplicador de dificultad (×1 a ×4) se aplica a ganancias y penalizaciones.</p>
-        <p>La puntuación no baja por esperar. El tiempo corre mientras la página está visible, incluidas las opciones. Se detiene durante las animaciones de salida y al resolver el tablero. Reiniciar comienza una partida nueva.</p>
+        <p>Toca una flecha cuya salida esté libre. La punta indica la dirección. Las salidas consecutivas multiplican los puntos; los errores, las pistas y deshacer interrumpen la serie. Puedes pensar sin límite.</p>
       </details>
     </dialog>
     <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
+  <script src="../../../src/js/site-shell-v2.1.js"></script>
   <script type="module" src="fuga/game-v13.mjs"></script>
 </body>
 </html>
