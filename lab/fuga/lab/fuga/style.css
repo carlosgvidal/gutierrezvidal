@@ -271,3 +271,7 @@ body.fuga-page { background:var(--paper); display:flex; flex-direction:column; m
 @media (orientation:landscape) and (max-height:500px) { .fuga-page .fuga { min-height:320px; } .fuga-page .fuga-stage { min-height:0; } }
 .fuga-page .fuga[data-palette="Nocturno"] { --fg:#d9ded8; --bg:#172126; --board:#202a30; --ink:#b9c9c7; --line:#475557; --muted:#abb6b2; --accent:#72d4d1; }
 @media (forced-colors:active) { .fuga-page .fuga,.fuga-page .fuga.is-dark,.fuga-page .fuga[data-palette="Nocturno"] { --ink:CanvasText; --fg:CanvasText; --bg:Canvas; --board:Canvas; --line:CanvasText; --accent:Highlight; --tint:Canvas; --muted:CanvasText; --warning:Highlight; } }
+
+.fuga.is-contemplative :is(.fuga-scorebar,#chain,.fuga-result,#unlocked) { display:none!important; }
+.fuga.is-contemplative #contemplative { background:var(--fg); color:var(--bg); }
+@media (prefers-reduced-motion:no-preference) { .fuga-win.reveal { animation:unveil .28s .15s both; } .fuga-win.reveal .fuga-result { animation:unveil .24s .3s both; } }
