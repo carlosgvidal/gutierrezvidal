@@ -1,6 +1,6 @@
-import {releaseGraph,releases} from './weave.mjs?v=24';
+import {releaseGraph,releases} from './weave.mjs?v=25';
 import {touchTarget} from './touch.mjs';
-import {layout,profile} from './composition.mjs?v=24';
+import {layout,profile} from './composition.mjs?v=25';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,orientation,activePieces,levelSize,initialCount} from './engine-v9.mjs?v=24';
@@ -350,8 +350,8 @@ function loadBoard(message,letRing=false){
   // Never reinterpret saved IDs on a different geometry.
   const preserve=Array.isArray(saved)&&saved.some(id=>id!==null);
   const keep=!prior?.layout&&preserve;
-  if(!preserve||[22,23,24].includes(prior?.layout)){
-    const version=mode==='forms'?22:preserve?prior.layout:24;
+  if(!preserve||[22,23,24,25].includes(prior?.layout)){
+    const version=mode==='forms'?22:preserve?prior.layout:25;
     const count=mode==='classic'?levelSize(state.level):mode==='daily'?14:state.freeCount;
     const seed=mode==='classic'&&!mixNumber()?'level'+state.level:playKey;
     board=mode==='forms'?form(state.formIndex,true):layout(count,seed,version);
@@ -667,7 +667,7 @@ $('restart-yes').addEventListener('click',restart);
 function restart(){
   closeRestart();
   clearFlights();syncClock();removed=[];clearMark();
-  if(board.layout!==(state.mode==='forms'?22:24)){
+  if(board.layout!==(state.mode==='forms'?22:25)){
     save();loadBoard();return;
   }
   state.attempts[playKey]=freshAttempt();setupAttempt();

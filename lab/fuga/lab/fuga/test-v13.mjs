@@ -238,3 +238,18 @@ for(let level=2;level<=30;level++){
 assert.ok(arcs>=8&&diagonals>=8&&stairs>=8&&longLines>=14);
 assert.ok(starts/29<3.3);
 console.log('Sustain, arcs, diagonals, zigzags, long paths and opening difficulty OK');
+
+// Regression: free round 49 had 404 vertical steps out of 450.
+// Include other seeds and all difficulties to catch a rotation of that bias.
+for(let i=0;i<60;i++){
+  const seed='free-'+['Normal','Fácil','Difícil'][i%3]+'-'+(49+i);
+  const board=layout(79,seed);
+  let horizontal=0,vertical=0;
+  for(const {cells} of board.pieces)for(let j=1;j<cells.length;j++){
+    if(cells[j][0]===cells[j-1][0])vertical++;
+    if(cells[j][1]===cells[j-1][1])horizontal++;
+  }
+  assert.ok(Math.max(horizontal,vertical)<=.7*(board.n**2-board.pieces.length),seed);
+  if(i===0)verify(board);
+}
+console.log('Free mode: 60 boards with 79 arrows, including round 49 OK');

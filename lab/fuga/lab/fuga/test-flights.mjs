@@ -237,10 +237,10 @@ await import('./game-v13.mjs?legacy16');
 assert.deepEqual(state().plays['classic-6'],savedIds);
 assert.equal(current().layout,16);
 $('reset').events.click();$('restart-yes').events.click();
-assert.equal(current().layout,24);
+assert.equal(current().layout,25);
 assert.equal($('remaining').textContent,'18 flechas');
 console.log('Saved geometry and full restart OK');
-for(const version of [22,23]){
+for(const version of [22,23,24]){
   const legacy=layout(18,'level6',version);
   const moves=[choices(legacy,[])[0].id];
   moves.push(choices(legacy,moves)[0].id);
@@ -251,7 +251,7 @@ for(const version of [22,23]){
   assert.deepEqual(state().plays['classic-6'],moves);
   assert.equal(current().layout,version);
   $('reset').events.click();$('restart-yes').events.click();
-  assert.equal(current().layout,24);
+  assert.equal(current().layout,25);
 }
 
 // Repeated pitches tie. A change of pitch fades only the previous voice.
