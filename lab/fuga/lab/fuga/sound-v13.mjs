@@ -66,19 +66,14 @@ function arrange(notes,s,motif,index,total){
   const add=(role,timbre,midi,tick,amp,decay)=>notes.push({
     role,timbre,midi:clamp(midi,33,86),at:tick*step,amp,decay
   });
-  // Open the register on entry. In rhythmic sections the bass takes the
-  // place of the chord. Leave the final quarter of the board more exposed.
+  // One sustained line follows the harmonic center. Move to the nearest
+  // inversion of the next chord instead of striking the whole chord again.
   if(turn===total-1)return;
-  if(bar===0 && density>.25){
-    if(pulse) add('bass','bass',root-12,0,.098,.48);
-    else {
-      const inversion=repeat%chord.length;
-      chord.forEach((interval,i)=>{
-        if(i===1 && (space>.56))return;
-        add('continuity',bed,root-12+interval+(i<inversion?12:0),i,.040*(i===1?rise(gap,320,520):1),1.28+space*.4);
-      });
-    }
-  }
+  const target=s.previous?.held??root-5;
+  const tones=chord.map(interval=>root-12+interval);
+  const held=tones.reduce((a,b)=>Math.abs(b-target)<Math.abs(a-target)?b:a);
+  add('continuity',bed,held,0,.078,3.6);
+  if(pulse&&bar===0&&density>.25)add('bass','bass',root-12,0,.098,.48);
 
   const rhythm=shape[bar];
   if(!rhythm.length){
@@ -117,12 +112,13 @@ function counterpoint(notes,context,opening,period,final){
   if(final)return notes;
   const medium=rise(gap,250,410),open=rise(gap,360,600);
   const compact=[];
-  let leads=0,beds=0;
+  let leads=0;
   for(const n of notes){
+    if(n.role==='continuity'){compact.push(n);continue;}
     const lead=!n.role;
     let amp=n.amp*(lead?1:.78+.22*open);
     if(lead && ++leads>2)amp*=leads===3?medium:open;
-    if(n.role==='continuity' && ++beds>1)amp*=open;
+
     if(n.role==='percussion')amp*=medium;
     if(amp<.001)continue;
     const limit=lead?.42+.26*medium:.24+.14*medium;
@@ -177,7 +173,7 @@ function dialogue(notes,s,motif,index,history,final){
     if(n.pan!==undefined)continue;
     if(!n.role)n.pan=final?pan*.5:pan;
     else if(n.role==='answer'||n.role==='return')n.pan=-pan;
-    else n.pan=n.role==='continuity'?.18*Math.sign(n.at-.04):0;
+    else n.pan=0;
   }
   return pan;
 }
@@ -208,7 +204,7 @@ function articulate(notes,s,history,parent,final){
   const line=notes.filter(n=>!n.role);
   let d=degree+center;
   for(const [i,n] of line.entries()){
-    n.timbre=color;
+    if(!s.curve)n.timbre=color;
     if(i&&turns.length){
       d+=turns[(i-1)%turns.length]*(i%2?2:1);
       n.midi=register(tonic+pitch(d),43);
@@ -244,7 +240,7 @@ function articulate(notes,s,history,parent,final){
   // Replace ornamental attacks instead of piling chords on top of them.
   for(let i=notes.length-1;i>0;i--){
     if(notes[i].role==='answer'||notes[i].role==='breath'||
-       (voicesOut>1&&['continuity','bass'].includes(notes[i].role)))notes.splice(i,1);
+       (voicesOut>1&&notes[i].role==='bass'))notes.splice(i,1);
   }
   notes.push(...reply);
   // Recall the gesture that opened this path.
@@ -295,7 +291,7 @@ export function compose(strokes,total){
     arrange(notes,context,motif,index,total);
     if(s.opened)articulate(notes,context,history,parent,i+1===total);
     const pan=dialogue(notes,context,motif,index,history,i+1===total);
-    previous={degree,scaleDegree:degree+center,midi:notes[0].midi,timbre:notes[0].timbre,pan};
+    previous={held:notes.find(n=>n.role==='continuity')?.midi,degree,scaleDegree:degree+center,midi:notes[0].midi,timbre:notes[0].timbre,pan};
     history.push(previous);
     for(const q of s.opened||[])unlockedBy.set(q.id,previous);
     first??=previous;
@@ -396,9 +392,9 @@ export function renderTone(spec,sr=24000){
 export function createSound() {
   let ctx,master,compressor,volume=.9,enabled=true;
   const active=new Set();
-  let generation=0;
+  let generation=0,held;
   function clear(){
-    generation++;
+    generation++;held=null;
     if(!ctx)return;
     const now=ctx.currentTime;
     for(const {osc,gain} of active){
@@ -454,8 +450,13 @@ export function createSound() {
     }else gain.connect(compressor);
     const onset=start+spec.at;
     const voice={osc,gain,onset,end:onset+data.duration,role:spec.role,amp:spec.amp};
+    if(spec.role==='continuity'){
+      held=voice;held.midi=spec.midi;held.timbre=spec.timbre;
+      gain.gain.value=0;
+      gain.gain.setTargetAtTime(spec.amp,onset,.065);
+    }
     active.add(voice);
-    osc.onended=()=>{active.delete(voice);osc.disconnect();gain.disconnect();stereo?.disconnect();};
+    osc.onended=()=>{active.delete(voice);if(held===voice)held=null;osc.disconnect();gain.disconnect();stereo?.disconnect();};
     osc.start(start+spec.at);
   }
   // Merge pending attacks from overlapping phrases. A future voice is never
@@ -465,7 +466,7 @@ export function createSound() {
     for(const time of attacks){
       const live=[...active].filter(v=>v.onset<=time && v.end>time && (v.fadeAt??Infinity)>time);
       if(live.length<=12)continue;
-      const tails=live.filter(v=>v.fadeAt===undefined && time-v.onset>.09);
+      const tails=live.filter(v=>v!==held && v.fadeAt===undefined && time-v.onset>.09);
       function level(v){
         const left=(v.end-time)/(v.end-v.onset);
         const priority=!v.role||v.role==='answer'||v.role==='return'?3:1;
@@ -489,7 +490,19 @@ export function createSound() {
         const notes=Array.isArray(event)?event:score(event,context);
         const buffers=notes.map(buffer);
         const start=ctx.currentTime+.008;
-        notes.forEach((spec,i)=>note(spec,start,buffers[i]));
+        // Crossfade only on a played gesture. A blocked tap must not cut
+        // the line. A long pause lets the finite buffer die away naturally.
+        const next=notes.find(n=>n.role==='continuity');
+        const tied=next&&held&&held.midi===next.midi&&held.timbre===next.timbre&&held.end-start>2.5;
+        if(Array.isArray(event)&&held&&held.end>start&&!tied){
+          held.gain.gain.setTargetAtTime(0,start,.105);
+          held.fadeAt=start;
+          held.osc.stop(Math.min(held.end,start+.58));
+          held=null;
+        }
+        notes.forEach((spec,i)=>{
+          if(!tied||spec!==next)note(spec,start,buffers[i]);
+        });
         balance(start);
       }};
       if(ctx.state==='running')schedule();

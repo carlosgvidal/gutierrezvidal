@@ -1,5 +1,5 @@
 import {layout} from './composition.mjs';import {choices,arcPath} from './remix.mjs';
-import {direction,ray,DIRECTIONS} from './engine-v9.mjs';
+import {direction,ray,orientation} from './engine-v9.mjs';
 import assert from 'node:assert/strict';
 function check(count,seed){
   const b=layout(count,seed),seen=new Set(),done=[];
@@ -111,7 +111,7 @@ for(const width of [308,348,378,418]){
 const fast=Array.from({length:24},(_,i)=>({...gestures[i%4],gap:250,space:.4}));
 const short=compose(fast,24);
 assert.ok(short[12].notes.some(n=>n.role==='return'));
-assert.ok(short.slice(0,-1).every(p=>p.notes.every(n=>n.decay<=.42)));
+assert.ok(short.slice(0,-1).every(p=>p.notes.every(n=>n.role==='continuity'?n.decay>=3:n.decay<=.42)));
 const endings=new Set(families.map(family=>{
   const last=score('win',{family,first:{midi:56}});
   return last.at(-1).midi;
@@ -145,7 +145,11 @@ function verify(board){
   const graph=releaseGraph(board),cells=new Map();
   for(const p of board.pieces){
     for(const [i,c] of p.cells.entries()){
-      if(i)assert.equal(Math.abs(c[0]-p.cells[i-1][0])+Math.abs(c[1]-p.cells[i-1][1]),1);
+      if(i){
+        const dx=Math.abs(c[0]-p.cells[i-1][0]),dy=Math.abs(c[1]-p.cells[i-1][1]);
+        assert.equal(Math.max(dx,dy),1);
+        assert.equal(dx+dy,p.diagonal?2:1);
+      }
       assert.ok(c.every(k=>k>=0&&k<board.n));
       assert.ok(!cells.has(String(c)));
       cells.set(String(c),p.id);
@@ -166,7 +170,7 @@ function verify(board){
     }
     assert.deepEqual(releases(graph,done),unlocked);
     const gestures=board.pieces.map(p=>({...profile('test',board),id:p.id,size:board.n,
-      x:p.cells.at(-1)[0],y:p.cells.at(-1)[1],turns:[1,-1],length:p.cells.length,orientation:DIRECTIONS.indexOf(direction(p))}));
+      x:p.cells.at(-1)[0],y:p.cells.at(-1)[1],turns:[1,-1],length:p.cells.length,orientation:orientation(p)}));
     const path=done.map((id,i)=>({...gestures[id-1],gap:i===2?9500:350,opened:unlocked[i].map(n=>gestures[n-1])}));
     const music=compose(path,path.length);
     assert.equal(music[2].gap,9500);
@@ -206,7 +210,31 @@ for(const start of [1,11,21]){
   let oldSum=0,newSum=0;
   for(let level=start;level<start+10;level++){
     oldSum+=halfTurnOverlap(layout(level*3,'level'+level,22));
-    newSum+=halfTurnOverlap(layout(level*3,'level'+level,23));
+    newSum+=halfTurnOverlap(layout(level*3,'level'+level));
   }
   assert.ok(newSum/10<oldSum/10-.15,'Asymmetry from level '+start);
 }
+
+// Check real sound, not just the duration field on the score.
+for(const family of families){
+  const take=compose(gestures.map(g=>({...g,family,opened:[],gap:200})),4);
+  for(const {notes} of take.slice(0,-1))assert.equal(notes.filter(n=>n.role==='continuity').length,1);
+  const samples=renderTone(take[0].notes.find(n=>n.role==='continuity'));
+  const window=samples.slice(48000,54000);
+  assert.ok(window.length===6000&&window.reduce((s,x)=>s+x*x,0)/window.length>.001);
+  assert.ok(samples.length<=24000*4);
+}
+let arcs=0,diagonals=0,stairs=0,longLines=0,starts=0;
+for(let level=2;level<=30;level++){
+  const board=layout(3*level,'level'+level);
+  starts+=choices(board,[]).length;
+  const pieces=board.pieces;
+  if(pieces.some(p=>p.curve))arcs++;
+  if(pieces.some(p=>p.diagonal))diagonals++;
+  if(pieces.some(p=>p.cells.length>=20))longLines++;
+  if(pieces.some(p=>!p.curve&&!p.diagonal&&p.cells.some((_,i,c)=>i>=5&&
+    c.slice(i-5,i+1).every(([x,y],j,s)=>j<2||x!==s[j-2][0]&&y!==s[j-2][1]))))stairs++;
+}
+assert.ok(arcs>=8&&diagonals>=8&&stairs>=8&&longLines>=14);
+assert.ok(starts/29<3.3);
+console.log('Sustain, arcs, diagonals, zigzags, long paths and opening difficulty OK');

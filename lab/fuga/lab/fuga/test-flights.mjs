@@ -237,17 +237,33 @@ await import('./game-v13.mjs?legacy16');
 assert.deepEqual(state().plays['classic-6'],savedIds);
 assert.equal(current().layout,16);
 $('reset').events.click();$('restart-yes').events.click();
-assert.equal(current().layout,23);
+assert.equal(current().layout,24);
 assert.equal($('remaining').textContent,'18 flechas');
 console.log('Saved geometry and full restart OK');
-const legacy22=layout(18,'level6',22);
-const moves22=[choices(legacy22,[])[0].id];
-moves22.push(choices(legacy22,moves22)[0].id);
-resume.plays['classic-6']=moves22;
-resume.attempts['classic-6']={layout:22,gaps:[650,800]};
-db['gv-fuga-v9']=JSON.stringify(resume);
-await import('./game-v13.mjs?legacy22');
-assert.deepEqual(state().plays['classic-6'],moves22);
-assert.equal(current().layout,22);
-$('reset').events.click();$('restart-yes').events.click();
-assert.equal(current().layout,23);
+for(const version of [22,23]){
+  const legacy=layout(18,'level6',version);
+  const moves=[choices(legacy,[])[0].id];
+  moves.push(choices(legacy,moves)[0].id);
+  resume.plays['classic-6']=moves;
+  resume.attempts['classic-6']={layout:version,gaps:[650,800]};
+  db['gv-fuga-v9']=JSON.stringify(resume);
+  await import('./game-v13.mjs?legacy'+version);
+  assert.deepEqual(state().plays['classic-6'],moves);
+  assert.equal(current().layout,version);
+  $('reset').events.click();$('restart-yes').events.click();
+  assert.equal(current().layout,24);
+}
+
+// Repeated pitches tie. A change of pitch fades only the previous voice.
+const legato=createSound();
+const hold={role:'continuity',timbre:'organ',midi:48,decay:3.6,amp:.07,at:0};
+tones.length=0;stops.length=0;
+legato.play([hold]);legato.play([hold]);
+assert.equal(tones.length,1);
+legato.play('blocked');
+assert.equal(stops.length,0);
+legato.play([{...hold,midi:50}]);
+assert.equal(stops.length,1);
+assert.ok(stops[0]>.5&&stops[0]<.7);
+legato.clear();
+console.log('Ties, crossfades and blocked taps OK');

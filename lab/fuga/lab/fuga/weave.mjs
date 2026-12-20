@@ -1,7 +1,7 @@
 // Cover the square first, then cut the continuous line into playable arrows.
 // The first candidate is a guaranteed peel from the outside in. Other
 // candidates exchange lanes and endpoints, retaining only solvable cuts.
-import {DIRECTIONS,ray} from './engine-v9.mjs';
+import {DIRECTIONS,ray} from './engine-v9.mjs?v=24';
 import {random} from './remix.mjs?v=13';
 
 const grammar={
@@ -51,14 +51,15 @@ function strand(n,spiral,rng,turns){
 }
 // A triangular field of paired diagonals meets parallel strokes at a seam.
 // Every row ends at the seam, including the staggered transition.
+function stair(s){
+  const band=[[0,s]];
+  for(let x=0;x<s;x++)band.push([x,s-x-1],[x+1,s-x-1]);
+  return band;
+}
 function fault(n,count,rng,split){
   const m=2*Math.floor(n*(.26+.14*rng()));
   const lanes=[];
-  for(let s=1;s<m;s+=2){
-    const band=[[0,s]];
-    for(let x=0;x<s;x++)band.push([x,s-x-1],[x+1,s-x-1]);
-    lanes.push(band);
-  }
+  for(let s=1;s<m;s+=2)lanes.push(stair(s));
   const limit=n-m;
   if(split)for(let i=0;i<m/2;i++)lanes.push(lanes[i].map(([x,y])=>[n-1-x,n-1-y]));
   for(let y=0;y<n;y++){
@@ -109,13 +110,13 @@ function weave(pieces,n,rng,weight){
   for(const p of pieces)for(const [x,y] of p.cells)map.set(y*n+x,p);
   const used=new Set();
   for(const p of pieces){
-    if(used.has(p)||rng()>=weight)continue;
+    if(p.arc||p.diagonal||used.has(p)||rng()>=weight)continue;
     const a=p.cells;
     for(let i=1;i<a.length-2;i++){
       const [x,y]=a[i],[u,v]=a[i+1],sign=rng()<.5?1:-1;
       const dx=(y-v)*sign,dy=(u-x)*sign;
       const q=map.get((y+dy)*n+x+dx);
-      if(!q||p===q||used.has(q))continue;
+      if(!q||q.arc||q.diagonal||p===q||used.has(q))continue;
       const b=q.cells,j=b.findIndex(([l,r])=>l===x+dx&&r===y+dy);
       if(j<1||j>=b.length-1)continue;
       const k=b.findIndex(([l,r])=>l===u+dx&&r===v+dy);
@@ -128,14 +129,14 @@ function weave(pieces,n,rng,weight){
     }
   }
 }
-function orient(pieces,n,rng,family){
+function orient(pieces,n,rng,family,challenge){
   const owner=Array(n*n),waiting=new Map(),ready=[];
   for(const p of pieces)for(const [x,y] of p.cells)owner[y*n+x]=p;
   for(const p of pieces){
     for(const cells of [p.cells,p.cells.slice().reverse()]){
       const stops=[...new Set(ray({cells},n).map(([x,y])=>owner[y*n+x]))];
       if(stops.includes(p))continue;
-      const option={p,cells,stops,left:stops.length,stage:0,priority:rng()};
+      const option={p,cells,stops,left:stops.length,stage:0,priority:rng()+(challenge?Math.min(4,stops.length)*.28:0)};
       if(!stops.length)ready.push(option);
       for(const q of stops){
         if(!waiting.has(q))waiting.set(q,[]);
@@ -166,6 +167,20 @@ function orient(pieces,n,rng,family){
   }
   if(order.length!==pieces.length)return null;
   const bends=pieces.filter(p=>p.cells.some(([x,y],i,a)=>i>1&&x!==a[i-2][0]&&y!==a[i-2][1])).length;
+  if(challenge){
+    // Reward chains that turn back into the board. Count only the chosen
+    // heads, not alternative orientations discarded during construction.
+    const links=order.reduce((sum,p)=>sum+Math.min(4,p.stops.length),0);
+    // Sum how many moves each arrow sits unobstructed before removal.
+    const position=new Map(order.map((p,i)=>[p,i]));
+    let slack=0;
+    for(const [i,p] of order.entries()){
+      const readyAt=p.stops.reduce((t,q)=>Math.max(t,position.get(q)+1),0);
+      slack+=i-readyAt;
+    }
+    const rank=depth+links*.34+bends*.62-.82*slack-(8+pieces.length*.27)*Math.abs(starts-2);
+    return {rank,order};
+  }
   const rank=depth*.32+forks*.9-forced*.85+bends*(family==='serie'?.06:.23)-4*Math.abs(starts-(2+pieces.length/16));
   return {rank,order};
 }
@@ -188,11 +203,48 @@ function sweep(width,height,rng,turnRate){
 
 // Unequal fields share a boundary. Cross it by exchanging adjacent
 // tails before testing the exit dependencies of the entire board.
-function offset(n,count,family,rng){
-  const fields=[[0,0,n,n]];
+// The raster of a semicircle occupies every cell it traverses. Its two
+// ends are tangent to the grid, so reversing it preserves the exit rule.
+function offset(n,count,family,rng,variation=false){
+  const fields=[[0,0,n,n]],tiles=[];
+  if(variation){
+    const slant=n>=8&&rng()<(['direccion','fractura'].includes(family)?.78:.34);
+    const wide=n>=8&&(slant||rng()<.66);
+    const w=slant&&n>=10&&rng()<.6?7:wide?5:3,h=wide?w:4;
+    const left=n-w>=6?3+Math.floor(rng()*(n-w-5)):0;
+    fields.length=0;
+    if(left)fields.push([0,0,left,h]);
+    fields.push([left+w,0,n-left-w,h],[0,h,n,n-h]);
+    const turn=Math.floor(rng()*(wide?4:2))*(wide?1:2);
+    const place=([a,b])=>{
+      const x=turn>=2?w-1-a:a,y=turn>=2?h-1-b:b;
+      return turn%2?[left+y,w-1-x]:[left+x,y];
+    };
+    if(slant){
+      // A true diagonal separates two staircases. Splitting a pair of
+      // adjacent lanes creates parallel strokes without crossing shafts.
+      for(let s=1;s<w;s+=2){
+        const lane=stair(s);
+        for(const side of [lane,lane.map(([x,y])=>[w-1-x,w-1-y])]){
+          if(s>=3&&rng()<.36){
+            for(const parity of [0,1])tiles.push({diagonal:true,cells:side.filter((_,i)=>i%2===parity).map(place)});
+          }else tiles.push({cells:side.map(place)});
+        }
+      }
+      tiles.push({diagonal:true,cells:Array.from({length:w},(_,x)=>place([x,w-1-x]))});
+    }else{
+      const paths=wide?[
+        [15,10,11,6,7,8,13,14,19], [5,0,1,2,3,4,9],
+        [12,17,22], [16,21,20], [18,23,24]
+      ]:[[3,0,1,2,5],[4,7,6,9,10,11,8]];
+      for(const ids of paths)tiles.push({arc:!tiles.length,cells:ids.map(id=>place([id%w,Math.floor(id/w)]))});
+    }
+    count-=tiles.length;
+    if(count<fields.length)return [];
+  }
   const parts=n<9?2:n<14?3:3+Math.floor(rng()*3);
   const swap=rng()<.5,flip=rng()<.5,mirror=rng()<.5;
-  while(fields.length<parts){
+  while(fields.length<Math.min(count,parts)){
     fields.sort((a,b)=>b[2]*b[3]-a[2]*a[3]);
     const [x,y,w,h]=fields[0],wide=w>=h;
     const side=Math.max(w,h);
@@ -204,6 +256,7 @@ function offset(n,count,family,rng){
     else fields.push([x,y,w,cut],[x,y+cut,w,h-cut]);
   }
   const sizes=fields.map(([, ,w,h])=>w*h);
+  const longest=variation?sizes.indexOf(Math.max(...sizes)):0;
   const allot=fields.map(()=>1);
   for(let i=fields.length;i<count;i++){
     let k=0;
@@ -211,18 +264,23 @@ function offset(n,count,family,rng){
     allot[k]++;
   }
   const rate={serie:.09,direccion:.25,fractura:.48,deriva:.64,inscripcion:.85,suspension:.4}[family];
-  return fields.flatMap(([x,y,w,h],i)=>{
-    const vertical=i%2===0;
-    const lane=sweep(vertical?h:w,vertical?w:h,rng,i===1?1-rate:rate);
+  const transform=([u,v])=>{
+    const l=flip?n-1-u:u,r=mirror?n-1-v:v;
+    return swap?[r,l]:[l,r];
+  };
+  const pieces=tiles.map(p=>({...p,cells:p.cells.map(transform)}));
+  return pieces.concat(fields.flatMap(([x,y,w,h],i)=>{
+    const vertical=variation?rng()<.5:i%2===0;
+    const turns=variation&&rng()<.32?0:i===1?1-rate:rate;
+    const lane=sweep(vertical?h:w,vertical?w:h,rng,turns);
     const path=lane.map(([a,b])=>{
       const u=x+(vertical?b:a),v=y+(vertical?a:b);
-      const l=flip?n-1-u:u,r=mirror?n-1-v:v;
-      return swap?[r,l]:[l,r];
+      return transform([u,v]);
     });
     const lengths=Array(allot[i]).fill(3);
     let spare=path.length-3*lengths.length;
-    if(!i){
-      const extra=Math.min(8,spare);
+    if(i===longest){
+      const extra=Math.min(variation?n+3:8,spare);
       lengths[0]+=extra;spare-=extra;
     }
     while(spare-->0)lengths[Math.floor(rng()*lengths.length)]++;
@@ -232,7 +290,7 @@ function offset(n,count,family,rng){
       start+=size;
       return {cells};
     });
-  });
+  }));
 }
 
 // Count segments tangent to the nested square frames of the entire board.
@@ -256,26 +314,35 @@ export function fullLayout(count,seed,family,version=22){
   }
   const style=grammar[family],n=Math.max(6,Math.ceil(Math.sqrt(count*6.15)));
   let best;
-  const trials=count>150?8:24;
+  const challenge=version>=24;
+  const trials=challenge ? (count>150?20:count>40?80:48) : (count>150?8:24);
   for(let j=0;j<trials;j++){
     const rng=random(seed+'/weave/'+j);
     const varied=version>=23&&j>0;
-    const field=varied&&j%3!==0;
+    const field=varied&&(challenge||j%3!==0);
     const spiral=rng()<style.spiral;
     const path=field?null:strand(n,spiral,rng,j?Math.round(style.turns*n*n):0);
-    const diagonal=!field&&j%2===1&&['fractura','direccion'].includes(family)&&fault(n,count,rng,family==='fractura');
-    const pieces=field?offset(n,count,family,rng):diagonal||cut(path,count,family,rng);
+    const staircase=!field&&j%2===1&&['fractura','direccion'].includes(family)&&fault(n,count,rng,family==='fractura');
+    const variedField=challenge&&field&&count>=5&&j%5!==0;
+    const pieces=field?offset(n,count,family,rng,variedField):staircase||cut(path,count,family,rng);
     if(j&&(!field||j%3===2))weave(pieces,n,rng,field?Math.min(style.fold+.18,10/count):style.fold);
     if(!pieces.some(p=>p.cells.length>=10))continue;
-    const result=orient(pieces,n,rng,family);
-    if(result&&diagonal)result.rank+=count*.48;
+    const result=orient(pieces,n,rng,family,challenge);
+    if(result&&staircase)result.rank+=count*.48;
     if(result&&version>=23){
       result.rank-=count*1.4*Math.max(0,frameShare(pieces,n)-.49);
-      if(field)result.rank+=.53*count;
+      if(field)result.rank+=(challenge?.18:.53)*count;
+      if(variedField)result.rank+=count*1.22;
     }
     if(!result||best&&best.rank>=result.rank)continue;
     result.order.forEach((p,i)=>{p.id=i+1;p.radius=style.radius;});
     best={n,pieces:result.order,family,rank:result.rank};
+  }
+  for(const p of best.pieces)if(p.arc){
+    const [a,b]=p.cells[0],[u,v]=p.cells.at(-1),[l,t]=p.cells.at(-2);
+    const x=(a+u)/2,y=(b+v)/2;
+    p.curve={x,y,r:Math.hypot(u-x,v-y),angle:Math.atan2(v-y,u-x),
+      sign:Math.sign((u-x)*(v-t)-(v-y)*(u-l)),sweep:Math.PI};
   }
   return best;
 }

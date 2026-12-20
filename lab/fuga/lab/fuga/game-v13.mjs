@@ -1,10 +1,10 @@
-import {releaseGraph,releases} from './weave.mjs?v=23';
+import {releaseGraph,releases} from './weave.mjs?v=24';
 import {touchTarget} from './touch.mjs';
-import {layout,profile} from './composition.mjs?v=23';
+import {layout,profile} from './composition.mjs?v=24';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
-import {classic,variant,direction,activePieces,DIRECTIONS,levelSize,initialCount} from './engine-v9.mjs?v=21';
-import {createSound,compose} from './sound-v13.mjs?v=22';
+import {classic,variant,direction,orientation,activePieces,levelSize,initialCount} from './engine-v9.mjs?v=24';
+import {createSound,compose} from './sound-v13.mjs?v=24';
 import {names,form} from './forms.mjs?v=22';
 import {freshAttempt,points,difficultyStep,registerResult,formatTime,credit} from './score-v10.mjs';
 const $=id=>document.getElementById(id);
@@ -117,7 +117,7 @@ async function shareResult(){
   for(const p of board.pieces){
     const {path,head}=trajectory(p);
     ctx.stroke(new Path2D(path));ctx.save();ctx.translate(...head);
-    ctx.rotate(DIRECTIONS.indexOf(direction(p))*Math.PI/2);ctx.fill(new Path2D(tipShape));ctx.restore();
+    ctx.rotate(angleOf(direction(p)));ctx.fill(new Path2D(tipShape));ctx.restore();
   }
   ctx.restore();ctx.textAlign='left';
   ctx.fillRect(76,1110,928,2);ctx.font='bold 66px Arial';
@@ -222,11 +222,11 @@ function save(){
 const dateKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const active=()=>activePieces(board,removed);
 function clearMark(){marked=null;markBlocked=false;markProblem=null;}
+const angleOf=d=>Math.atan2(d.y,d.x);
 function context(p){
-  const d=p?direction(p):DIRECTIONS[0];
   const bends=p?p.cells.slice(2).filter((v,i)=>v[0]!==p.cells[i][0]&&v[1]!==p.cells[i][1]).length:0;
   const [x,y]=p?.cells.at(-1)||[0,0];
-  return {...board?.profile,x,y,curve:!!p?.curve,length:p?trajectory(p).length/64+1:2,chain:attempt?.chain||0,turn:removed.length,level:state.mode==='classic'?state.level:state.mode==='free'?state.freeRound:12,orientation:DIRECTIONS.indexOf(d),bends};
+  return {...board?.profile,x,y,curve:!!p?.curve,length:p?trajectory(p).length/64+1:2,chain:attempt?.chain||0,turn:removed.length,level:state.mode==='classic'?state.level:state.mode==='free'?state.freeRound:12,orientation:p?orientation(p):0,bends:p?.diagonal?0:bends};
 }
 let lastStroke=null,replayTimer=null,pausedAt=null;
 function pausePhrase(){
@@ -350,8 +350,8 @@ function loadBoard(message,letRing=false){
   // Never reinterpret saved IDs on a different geometry.
   const preserve=Array.isArray(saved)&&saved.some(id=>id!==null);
   const keep=!prior?.layout&&preserve;
-  if(!preserve||prior?.layout===22||prior?.layout===23){
-    const version=mode==='forms'||(preserve&&prior?.layout===22)?22:23;
+  if(!preserve||[22,23,24].includes(prior?.layout)){
+    const version=mode==='forms'?22:preserve?prior.layout:24;
     const count=mode==='classic'?levelSize(state.level):mode==='daily'?14:state.freeCount;
     const seed=mode==='classic'&&!mixNumber()?'level'+state.level:playKey;
     board=mode==='forms'?form(state.formIndex,true):layout(count,seed,version);
@@ -418,6 +418,7 @@ function trajectory(p){
   if(p.geometry)return p.geometry;
   if(p.curve)return arcPath(p);
   const pts=p.cells.map(point);
+  if(p.diagonal)return {head:pts.at(-1),length:64*Math.SQRT2*(pts.length-1),path:'M'+pts[0].join(' ')+' L'+pts.at(-1).join(' ')};
   const corner=i=>i>0&&i<pts.length-1&&pts[i-1][0]!==pts[i+1][0]&&pts[i-1][1]!==pts[i+1][1];
   let path='M'+pts[0].join(' '),length=64*(pts.length-1);
   for(let i=1;i<pts.length-1;i++){
@@ -437,7 +438,7 @@ function trajectory(p){
   return {path:path+' L'+head.join(' '),length,head};
 }
 const tipTransform=([x,y],d,offset=0)=>
-  'translate('+(x+d.x*offset)+' '+(y+d.y*offset)+') rotate('+(DIRECTIONS.indexOf(d)*90)+')';
+  'translate('+(x+d.x*offset)+' '+(y+d.y*offset)+') rotate('+(angleOf(d)*180/Math.PI)+')';
 // Swept shoulders, a shallow notch and a softly rounded point.
 const tipShape='M21 -1.6 Q24 0 21 1.6 L-5.8 13.2 Q-9.6 14.7 -8.2 10.8 L-4.1 2.1 Q-3.2 0 -4.1 -2.1 L-8.2 -10.8 Q-9.6 -14.7 -5.8 -13.2 Z';
 function drawPiece(p){
@@ -511,12 +512,14 @@ function clearFlights(letRing=false){
 function launch(p){
   if(state.still||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const d=direction(p),{path,length,head}=trajectory(p);
-  const edge=d.x>0?board.n*64-head[0]:d.x<0?head[0]:d.y>0?board.n*64-head[1]:head[1];
+  const distance=(pos,step)=>step>0?board.n*64-pos:step<0?pos:Infinity;
+  const unit=Math.hypot(d.x,d.y);
+  const edge=unit*Math.min(distance(head[0],d.x),distance(head[1],d.y));
   const travel=length+edge+10;
   const duration=Math.min(810,200+travel*.38+(p.curve?60:0));
   const g=svg('g',{'pointer-events':'none','data-flight':p.id});
   g.style.color='color-mix(in srgb,var(--accent) '+board.profile.tint+'%,var(--ink))';
-  const shaft=svg('path',{class:'fuga-stroke',d:path+' l'+d.x*travel+' '+d.y*travel,
+  const shaft=svg('path',{class:'fuga-stroke',d:path+' l'+d.x*travel/unit+' '+d.y*travel/unit,
     'stroke-dasharray':length+' '+(travel+length+64)});
   const tip=svg('path',{d:tipShape,class:'fuga-tip',transform:tipTransform(head,d)});
   g.append(shaft,tip);flights.add(g);
@@ -526,7 +529,7 @@ function launch(p){
     const t=Math.min(1,Math.max(0,(now-start)/duration));
     const offset=travel*t*(.62+.38*t);
     shaft.setAttribute('stroke-dashoffset',-offset);
-    tip.setAttribute('transform',tipTransform(head,d,offset));
+    tip.setAttribute('transform',tipTransform(head,d,offset/unit));
     g.setAttribute('opacity',1-t*t*.65);
     if(t<1){requestAnimationFrame(frame);return;}
     flights.delete(g);g.remove();
@@ -664,7 +667,7 @@ $('restart-yes').addEventListener('click',restart);
 function restart(){
   closeRestart();
   clearFlights();syncClock();removed=[];clearMark();
-  if(board.layout!==(state.mode==='forms'?22:23)){
+  if(board.layout!==(state.mode==='forms'?22:24)){
     save();loadBoard();return;
   }
   state.attempts[playKey]=freshAttempt();setupAttempt();

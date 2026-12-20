@@ -1,15 +1,26 @@
-/** FUGA: non-overlapping, orthogonal arrows with a clear-ray removal rule. */
+/** FUGA: non-overlapping, arrows with a clear-ray removal rule. */
 export const DIRECTIONS = [
   {x:1,y:0,name:'derecha',symbol:'→'},
   {x:0,y:1,name:'abajo',symbol:'↓'},
   {x:-1,y:0,name:'izquierda',symbol:'←'},
   {x:0,y:-1,name:'arriba',symbol:'↑'}
 ];
+// Keep four-way walks unchanged for saved boards.
+const headings=DIRECTIONS.concat([
+  {x:1,y:1,name:'abajo a la derecha',symbol:'↘'},
+  {x:-1,y:1,name:'abajo a la izquierda',symbol:'↙'},
+  {x:-1,y:-1,name:'arriba a la izquierda',symbol:'↖'},
+  {x:1,y:-1,name:'arriba a la derecha',symbol:'↗'}
+]);
 const key = (x,y) => x+','+y;
 const inside = (x,y,n) => x>=0 && y>=0 && x<n && y<n;
 export function direction(piece) {
   const a=piece.cells.at(-2), b=piece.cells.at(-1);
-  return DIRECTIONS.find(d=>d.x===b[0]-a[0] && d.y===b[1]-a[1]);
+  return headings.find(d=>d.x===b[0]-a[0] && d.y===b[1]-a[1]);
+}
+export function orientation(p){
+  const d=direction(p);
+  return (Math.round(Math.atan2(d.y,d.x)*2/Math.PI)+4)%4;
 }
 export function ray(piece,n) {
   const d=direction(piece), [hx,hy]=piece.cells.at(-1), result=[];
