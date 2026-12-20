@@ -263,3 +263,11 @@ body.fuga-page { background:var(--paper); display:flex; flex-direction:column; m
 @media (min-width:840px) and (min-height:501px) and (min-aspect-ratio:6/5) { .fuga-page .fuga { grid-template-columns: minmax(220px, .65fr) minmax(0,1.35fr); min-height:calc(100dvh - 80px); } .fuga-page .fuga-scorebar { grid-template-columns:1fr 1fr; } }
 @media (max-width:839px), (max-aspect-ratio:6/5) { .fuga-page .fuga { grid-template-rows:auto minmax(0,1fr) auto; min-height:calc(100dvh - 80px); } .fuga-page .fuga-stage { min-height:min(85vw, 55dvh); } .fuga-page .fuga-identity { flex-wrap:wrap; } }
 @media (orientation:landscape) and (max-height:500px) { .fuga-page .fuga { grid-template-rows:minmax(0,1fr); min-height:320px; } }
+
+/* Give the size-contained board a definite available height. */
+.fuga-page .fuga { flex:none; height:calc(100dvh - 80px); min-height:560px; }
+@media (min-width:840px) and (min-height:501px) and (min-aspect-ratio:6/5) { .fuga-page .fuga { grid-template-columns:minmax(210px,.48fr) minmax(0,1.52fr); gap:0 clamp(20px,3vw,48px); } }
+@media (max-width:839px), (max-aspect-ratio:6/5) { .fuga-page .fuga { min-height:520px; } }
+@media (orientation:landscape) and (max-height:500px) { .fuga-page .fuga { min-height:320px; } .fuga-page .fuga-stage { min-height:0; } }
+.fuga-page .fuga[data-palette="Nocturno"] { --fg:#d9ded8; --bg:#172126; --board:#202a30; --ink:#b9c9c7; --line:#475557; --muted:#abb6b2; --accent:#72d4d1; }
+@media (forced-colors:active) { .fuga-page .fuga,.fuga-page .fuga.is-dark,.fuga-page .fuga[data-palette="Nocturno"] { --ink:CanvasText; --fg:CanvasText; --bg:Canvas; --board:Canvas; --line:CanvasText; --accent:Highlight; --tint:Canvas; --muted:CanvasText; --warning:Highlight; } }
