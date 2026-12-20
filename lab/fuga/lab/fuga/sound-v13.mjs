@@ -53,6 +53,8 @@ function phrase(stroke,degree){
   });
   return {unit,shape,degree,sign:orientation===0||orientation===3?1:-1};
 }
+// Crossfade optional parts over a range of tempos.
+const rise=(gap,lo,hi)=>clamp((gap-lo)/(hi-lo),0,1);
 function arrange(notes,s,motif,index,total){
   const {family,turn,center,gap=650,space=0,pace=1,keyShift=0,density}=s;
   const {unit,shape,degree,sign}=motif;
@@ -72,28 +74,28 @@ function arrange(notes,s,motif,index,total){
     else {
       const inversion=repeat%chord.length;
       chord.forEach((interval,i)=>{
-        if(i===1 && (space>.56||gap<400))return;
-        add('continuity',bed,root-12+interval+(i<inversion?12:0),i,.040,1.28+space*.4);
+        if(i===1 && (space>.56))return;
+        add('continuity',bed,root-12+interval+(i<inversion?12:0),i,.040*(i===1?rise(gap,320,520):1),1.28+space*.4);
       });
     }
   }
 
   const rhythm=shape[bar];
   if(!rhythm.length){
-    if(!pulse && (family==='suspension'||family==='deriva') && gap>480)
-      add('breath','air',root,5,.031,.38);
+    if(!pulse && (family==='suspension'||family==='deriva'))
+      add('breath','air',root,5,.031*rise(gap,380,580),.38);
     return;
   }
   const direction=repeat%2?-sign:sign;
   rhythm.forEach((tick,k)=>{
-    if(k && (gap<450||density<.35))return;
+    if(k && density<.35)return;
     const interval=direction*cell[(bar+k+1)%cell.length];
-    add('answer',answer,root+pitch(degree+interval),tick,k?.046:.067,answer==='bar'?.3:.82);
+    add('answer',answer,root+pitch(degree+interval),tick,k?.046*rise(gap,350,550):.067,answer==='bar'?.3:.82);
   });
-  if(pulse && gap<820 && density>.3){
+  if(pulse && density>.3){
     const offbeat=family==='serie'?10:7;
-    add('percussion','clay',root-12,offbeat,.067,.21);
-    if(gap>420 && bar%2===0)add('percussion','air',root,14,.026,.103);
+    add('percussion','clay',root-12,offbeat,.067*(1-rise(gap,720,920)),.21);
+    if(bar%2===0)add('percussion','air',root,14,.026*rise(gap,320,520)*(1-rise(gap,720,920)),.103);
   }
 }
 
@@ -112,17 +114,22 @@ function counterpoint(notes,context,opening,period,final){
     answer.timbre=ensemble.answer;
     answer.role='return';
   }
-  if(gap>=480 || final)return notes;
-  const fast=gap<300;
+  if(final)return notes;
+  const medium=rise(gap,250,410),open=rise(gap,360,600);
   const compact=[];
+  let leads=0,beds=0;
   for(const n of notes){
     const lead=!n.role;
-    if(lead && compact.length>=(fast?2:3))continue;
-    if(!lead && n.role==='continuity' && compact.some(m=>m.role==='continuity'))continue;
-    if(fast && n.role==='percussion')continue;
-    compact.push({...n,at:Math.min(n.at,gap*.00092),
-      decay:Math.min(n.decay,lead?(fast?.42:.68):(fast?.24:.38)),
-      amp:n.amp*(lead?1:.78)});
+    let amp=n.amp*(lead?1:.78+.22*open);
+    if(lead && ++leads>2)amp*=leads===3?medium:open;
+    if(n.role==='continuity' && ++beds>1)amp*=open;
+    if(n.role==='percussion')amp*=medium;
+    if(amp<.001)continue;
+    const limit=lead?.42+.26*medium:.24+.14*medium;
+    // Reuse rendered buffers in 20 ms steps while keeping onset times exact.
+    const decay=open===1?n.decay:Math.min(n.decay,Math.round(50*(limit+open*Math.max(0,n.decay-limit)))/50);
+    const at=n.at-(1-open)*Math.max(0,n.at-gap*.00092);
+    compact.push({...n,at,decay,amp});
   }
   return compact;
 }
@@ -145,7 +152,15 @@ export function compose(strokes,total){
       const step=Math.sign(degree-previous.degree);
       center=clamp(center+(step||-Math.sign(center)),-2,3);
     }
-    const context={...s,turn:i,degree,center,density,previous,first};
+    // Keep the performed intervals for playback. Only orchestration follows
+    // the weighted mean of the last four intervals, ignoring the initial rest.
+    let sum=0,weight=0;
+    for(let j=i;j>0 && j>i-4;j--){
+      const w=4-i+j;
+      sum+=w*Math.min(1100,strokes[j].gap??650);
+      weight+=w;
+    }
+    const context={...s,gap:weight?sum/weight:s.gap,turn:i,degree,center,density,previous,first};
     const notes=score(i+1===total?'win':'move',context);
     arrange(notes,context,motif,index,total);
     previous={degree,midi:notes[0].midi,timbre:notes[0].timbre};
@@ -297,16 +312,33 @@ export function createSound() {
     osc.buffer=data;
     gain.gain.value=spec.amp;
     osc.connect(gain);gain.connect(compressor);
-    // Fade the oldest accompaniment first, including previously scheduled tails.
-    if(active.size>=12){
-      const old=Array.from(active).find(v=>v.secondary)||active.values().next().value;
-      old.gain.gain.setTargetAtTime(.0001,ctx.currentTime,.006);
-      old.osc.stop(ctx.currentTime+.027);
-      active.delete(old);
-    }
-    const voice={osc,gain,secondary:!!spec.role};active.add(voice);
+    const onset=start+spec.at;
+    const voice={osc,gain,onset,end:onset+data.duration,role:spec.role,amp:spec.amp};
+    active.add(voice);
     osc.onended=()=>{active.delete(voice);osc.disconnect();gain.disconnect();};
     osc.start(start+spec.at);
+  }
+  // Merge pending attacks from overlapping phrases. A future voice is never
+  // a candidate for release, even when the player moves faster than the beat.
+  function balance(start){
+    const attacks=[...new Set([...active].filter(v=>v.onset>=start).map(v=>v.onset))].sort((a,b)=>a-b);
+    for(const time of attacks){
+      const live=[...active].filter(v=>v.onset<=time && v.end>time && (v.fadeAt??Infinity)>time);
+      if(live.length<=12)continue;
+      const tails=live.filter(v=>v.fadeAt===undefined && time-v.onset>.09);
+      function level(v){
+        const left=(v.end-time)/(v.end-v.onset);
+        const priority=!v.role||v.role==='answer'||v.role==='return'?3:1;
+        return v.amp*left*priority;
+      }
+      tails.sort((a,b)=>level(a)-level(b));
+      for(const v of tails.slice(0,live.length-12)){
+        v.gain.gain.setTargetAtTime(.0001,time,.006);
+        v.end=Math.min(v.end,time+.027);
+        v.osc.stop(v.end);
+        v.fadeAt=time;
+      }
+    }
   }
   function play(event,context={}){
     if(!enabled||volume===0)return;
@@ -318,6 +350,7 @@ export function createSound() {
         const buffers=notes.map(buffer);
         const start=ctx.currentTime+.008;
         notes.forEach((spec,i)=>note(spec,start,buffers[i]));
+        balance(start);
       }};
       if(ctx.state==='running')schedule();
       else ctx.resume().then(schedule).catch(()=>{});

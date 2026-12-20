@@ -3,7 +3,7 @@ import {layout,profile} from './composition.mjs?v=16';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,activePieces,DIRECTIONS,LEVEL_COUNT,MAX_PIECES,initialCount} from './engine-v9.mjs';
-import {createSound,compose} from './sound-v13.mjs?v=16';
+import {createSound,compose} from './sound-v13.mjs?v=19';
 import {names,form} from './forms.mjs';
 import {freshAttempt,points,difficultyStep,registerResult,formatTime,credit} from './score-v10.mjs';
 const $=id=>document.getElementById(id);
@@ -320,8 +320,8 @@ function updateChoices(){
   $('free-selector').hidden=state.mode!=='free';
   $('level-title').textContent=forms?names[state.formIndex]:state.mode==='classic'?levelName():state.mode==='daily'?new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short'}).format(new Date()):'Ronda '+state.freeRound;
 }
-function loadBoard(message){
-  clearFlights();
+function loadBoard(message,letRing=false){
+  clearFlights(letRing);
   closeRestart();
   if(attempt){syncClock();save();}
   const mode=state.mode;
@@ -463,9 +463,9 @@ function updateMark(id,problem=null){
 }
 // Removal commits on input. Each outgoing stroke owns its own SVG path
 // and cannot intercept a click or change the result after cancellation.
-function clearFlights(){
+function clearFlights(letRing=false){
   flights.clear();
-  stopMusic();
+  if(!letRing || replayTimer!==null)stopMusic();
 }
 function launch(p){
   if(state.still||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -670,7 +670,7 @@ $('advance').addEventListener('click',()=>{
   }else if(state.mode==='classic'&&state.level<LEVEL_COUNT)state.level++;
   else if(state.mode==='daily')state.mode='classic';
   else nextFree(true);
-  loadBoard();
+  loadBoard(undefined,true);
   const first=cells.querySelector('button');if(first)first.focus({preventScroll:true});
 });
 applySettings();loadBoard();

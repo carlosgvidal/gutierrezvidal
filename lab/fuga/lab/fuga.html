@@ -6,7 +6,7 @@
   <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
   <meta name="description" content="FUGA: un rompecabezas de flechas y trayectorias.">
   <meta name="theme-color" content="#F6F4EE">
-  <meta name="fuga-version" content="18">
+  <meta name="fuga-version" content="19">
   <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <link rel="icon" href="../../../public/assets/favicon.ico" sizes="any">
   <meta property="og:title" content="FUGA · Carlos Adolfo Gutiérrez Vidal">
@@ -15,7 +15,7 @@
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
   <link rel="stylesheet" href="/src/css/site-v2.2.css">
-  <link rel="stylesheet" href="fuga/style.css?v=18.1">
+  <link rel="stylesheet" href="fuga/style.css?v=19">
   <style>
     html:has(body.fuga-site-page) { height:auto; overflow-x:hidden; overflow-y:auto; }
     html.menu-open:has(body.fuga-site-page) { overflow:hidden; }
@@ -53,9 +53,7 @@
         <button type="button" id="advance">Siguiente <span aria-hidden="true">→</span></button>
         <button type="button" id="listen" aria-pressed="false">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <g class="headphones"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/>
-              <rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/>
-            </g>
+            <path class="play" d="M6 3 20 12 6 21Z" fill="currentColor"/>
             <rect class="stop" x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>
           </svg>
           <span id="listen-label">Escuchar</span>
@@ -75,9 +73,9 @@
     <footer class="fuga-bottom">
       <p class="sr-only" id="status" role="status" aria-atomic="true"></p>
       <div id="actions" class="fuga-actions" aria-label="Controles del juego">
-        <button type="button" id="hint"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4"/></svg>Pista</button>
-        <button type="button" id="undo" disabled><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7"/></svg>Deshacer</button>
-        <button type="button" id="reset"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg>Reiniciar</button>
+        <button type="button" id="hint"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 17 4 11V7L9 2H15L20 7V11L15 17ZM9 21H15M12 17V12L9 9M12 12L15 9"/></svg>Pista</button>
+        <button type="button" id="undo" disabled><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3 3 9 9 15M3 9H16L21 14V20H14"/></svg>Deshacer</button>
+        <button type="button" id="reset"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 4V10H9M3 10 9 4H16L21 9V15L16 20H9L5 16"/></svg>Reiniciar</button>
       </div>
       <div class="fuga-actions" id="restart-choice" role="group" aria-label="Confirmar reinicio" hidden>
         <button type="button" id="restart-yes">Sí, reiniciar</button>
@@ -161,7 +159,7 @@
     </dialog>
     <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
-  <script type="module" src="fuga/game-v13.mjs?v=18"></script>
+  <script type="module" src="fuga/game-v13.mjs?v=19"></script>
   <div data-site-footer></div>
   <script src="/src/js/site-shell-v2.1.js"></script>
 </body>

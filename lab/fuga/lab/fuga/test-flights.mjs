@@ -29,20 +29,20 @@ globalThis.requestAnimationFrame=fn=>queueMicrotask(()=>{now+=100;fn(now)});
 globalThis.setInterval=fn=>{tick=fn;};
 let old={mode:'classic',level:1,freeRound:1,freeSeed:1,difficulty:'Normal',records:{'classic-1':{score:10000,elapsed:1000}},totals:{solved:1,perfect:1}};
 let db={'gv-fuga-v3':JSON.stringify(old)};globalThis.localStorage={getItem:k=>db[k]??null,setItem:(k,v)=>{db[k]=v;}};
-const tones=[];
+const tones=[],stops=[];
 const param=()=>({value:0,setValueAtTime(){},setTargetAtTime(){},cancelScheduledValues(){},exponentialRampToValueAtTime(){}});
 globalThis.AudioContext=class {
   state='running';currentTime=0;
   createGain(){return {gain:param(),connect(){}};}
   createDynamicsCompressor(){return {threshold:{},knee:{},ratio:{},attack:{},release:{},connect(){}};}
-  createBuffer(_,count){const data=new Float32Array(count);return {getChannelData:()=>data};}
-  createBufferSource(){return {connect(){},start(t){const data=this.buffer.getChannelData(0);tones.push([data.reduce((sum,v)=>sum+v*v,0),t]);},stop(){}};}
+  createBuffer(_,count){const data=new Float32Array(count);return {duration:count/24000,getChannelData:()=>data};}
+  createBufferSource(){return {connect(){},start(t){const data=this.buffer.getChannelData(0);tones.push([data.reduce((sum,v)=>sum+v*v,0),t]);},stop(t){stops.push(t);}};}
 };
 const {readFileSync}=await import('node:fs');
 const markup=readFileSync(new URL('../fuga.html',import.meta.url),'utf8');
 assert.doesNotMatch(markup,/fuga-back|sistema\.html|infinito|siguiente tablero/i);
 assert.match(markup,/<summary>Detalles<span/);
-assert.match(markup,/id="listen"[\s\S]*class="headphones"[\s\S]*id="listen-label">Escuchar/);
+assert.match(markup,/id="listen"[\s\S]*class="play"[\s\S]*id="listen-label">Escuchar/);
 const nextLabel=markup.match(/id="advance">([^<]+)/)[1].trim();
 assert.equal(nextLabel,'Siguiente');
 $('advance').textContent=nextLabel;
@@ -163,3 +163,21 @@ $('advance').events.click();checkNext();assert.equal(state().formIndex,1);
 $('form-choice').events.change({target:{value:5}});checkNext();
 $('advance').events.click();checkNext();assert.equal(state().mode,'classic');
 console.log('Four modes, final levels, playback and disclosure labels OK');
+
+// Pending attacks must not exhaust the live voice budget.
+const {createSound,compose}=await import('./sound-v13.mjs');
+const synth=createSound();
+stops.length=0;
+const note={midi:60,amp:.1,decay:.2,timbre:'felt'};
+synth.play(Array.from({length:15},(_,i)=>({...note,at:i*.3,role:'answer'})));
+assert.equal(stops.length,0);
+synth.clear();
+assert.equal(stops.length,15);
+const passage=gap=>compose(Array.from({length:30},(_,i)=>({
+  x:1,y:2,size:8,length:16,bends:1,orientation:i%4,family:'suspension',
+  gap:i?gap:650,space:.3
+})),30);
+const signature=gap=>passage(gap).map(p=>p.notes.map(n=>[n.role,n.midi]));
+assert.deepEqual(signature(479),signature(480));
+assert.equal(passage(479)[3].gap,479);
+console.log('Pending voices and stable orchestration at 479–480 ms OK');

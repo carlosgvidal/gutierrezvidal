@@ -101,7 +101,13 @@ body { background:#f6f4ee; }
 .fuga-actions { display:flex; width:min(100%,480px); gap:8px; }
 .fuga-actions button { display:flex; flex:1; align-items:center; justify-content:center; gap:7px; min-width:0; padding:10px 2px; font-size:13px; font-weight:550; }
 .fuga-actions .ui-icon { width:18px; height:18px; }
-#hint { color:var(--accent); background:var(--tint); border-color:transparent; }
+.fuga :is(.fuga-actions,#result-controls) { border-top:1px solid var(--line); }
+.fuga :is(.fuga-actions,#result-controls) button {
+  background:transparent; border:0; border-radius:0; color:var(--ink);
+  touch-action:manipulation;
+}
+.fuga :is(.fuga-actions,#result-controls) .ui-icon { stroke-width:2; }
+.fuga :is(.fuga-actions,#result-controls) button:enabled:is(:active,:focus-visible) { color:var(--accent); }
 .fuga-menu { border-radius:22px; padding:clamp(14px,4vw,24px); box-shadow:0 18px 70px #111c2030; }
 .fuga-menu::backdrop { background:#18242755; backdrop-filter:blur(5px); }
 .fuga-menu-head h2 { font-size:25px; letter-spacing:-.045em; }
@@ -120,8 +126,8 @@ body { background:#f6f4ee; }
 .fuga-result p:empty { display:none; }
 .fuga #advance { padding:12px 20px; color:var(--bg); background:var(--accent); border-color:var(--accent); }
 @media (hover:hover) {
-  #menu:hover,#close-menu:hover,.fuga-actions button:enabled:hover { background:var(--soft); color:var(--accent); }
-  #hint:enabled:hover { border-color:var(--accent); }
+  #menu:hover,#close-menu:hover { background:var(--soft); color:var(--accent); }
+  .fuga :is(.fuga-actions,#result-controls) button:enabled:hover, .fuga #listen:enabled:hover, .fuga #share:hover { color:var(--accent); }
   .fuga-menu summary:hover { color:var(--accent); }
 }
 @media (min-width:840px) and (min-height:501px) and (min-aspect-ratio:6/5) {
@@ -244,13 +250,13 @@ body { background:#f6f4ee; }
 }
 .fuga #listen {
   display:inline-flex; align-items:center; justify-content:center; gap:9px;
-  min-height:46px; padding:8px 22px; border-radius:24px;
-  background:transparent; border:1px solid var(--ink); color:var(--ink);
+  min-height:46px; padding:8px 22px; border-radius:0;
+  background:transparent; border:0; color:var(--ink);
   font-size:15px; font-weight:600;
 }
 .fuga #listen[aria-pressed="false"] .stop,
-.fuga #listen[aria-pressed="true"] .headphones { display:none; }
-.fuga #listen[aria-pressed="true"] { background:var(--soft); }
+.fuga #listen[aria-pressed="true"] .play { display:none; }
+.fuga #listen[aria-pressed="true"] { color:var(--accent); }
 .fuga #result-more {
   width:min(100%,300px); margin-top:12px; border-top:1px solid var(--line); font-size:15px;
 }
@@ -267,8 +273,14 @@ body { background:#f6f4ee; }
 .fuga #result-more p:empty { display:none; }
 .fuga #share { font-size:15px; background:transparent; border:0; }
 .fuga #result-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:8px; }
-.fuga #result-controls button { font-size:14px; }
-.fuga #result-controls .ui-icon { display:none; }
+.fuga #result-controls button {
+  display:flex; flex:1; gap:6px; align-items:center; justify-content:center;
+  font-size:14px; padding:8px 2px; min-height:46px;
+}
+.fuga #result-controls .ui-icon { width:18px; height:18px; }
+@media (max-width:360px) {
+  .fuga #result-controls button { flex-direction:column; }
+}
 .fuga:has(#win:not([hidden])) :is(#remaining,#actions) { display:none; }
 .fuga .fuga-piece.is-obstacle .fuga-stroke { stroke-dasharray:12 10; }
 .fuga .fuga-piece.is-marked .fuga-stroke { stroke-width:calc(var(--stroke) + 4); }
