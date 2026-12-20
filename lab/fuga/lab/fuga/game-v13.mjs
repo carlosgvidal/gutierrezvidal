@@ -5,7 +5,7 @@ import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,activePieces,DIRECTIONS,LEVEL_COUNT,MAX_PIECES,initialCount} from './engine-v9.mjs';
 import {createSound,compose} from './sound-v13.mjs?v=16';
 import {names,form} from './forms.mjs';
-import {freshAttempt,points,bonuses,difficultyStep,registerResult,formatTime,credit} from './score-v10.mjs';
+import {freshAttempt,points,difficultyStep,registerResult,formatTime,credit} from './score-v10.mjs';
 const $=id=>document.getElementById(id);
 const root=$('fuga'), cells=$('cells'), art=$('art'), status=$('status'), list=$('piece-list');
 const KEY='gv-fuga-v9';
@@ -78,13 +78,12 @@ function paint(){
   root.classList.toggle('is-dark',dark);
   root.dataset.palette=state.dark?'Grafito':pick[0];
   $('contrast').setAttribute('aria-pressed',String(dark));
-  $('palette-help').textContent=number(state.totals.solved)+' partidas resueltas. El fondo oscuro siempre está disponible en Accesibilidad.';
   $('palettes').replaceChildren(...palettes.map(([name,bg,ink,goal],i)=>{
     const b=document.createElement('button'),dot=document.createElement('i');
     b.type='button';b.disabled=state.totals.solved<goal;
     b.setAttribute('aria-pressed',String(!state.dark&&state.palette===i));
     dot.style.background='linear-gradient(135deg,'+bg+' 50%,'+ink+' 50%)';
-    b.append(dot,name+(b.disabled?' · '+goal+' partidas':''));
+    b.append(dot,name+(b.disabled?' · '+goal+(goal===1?' partida':' partidas'):''));
     b.addEventListener('click',()=>{
       state.palette=i;state.dark=false;paint();save();
       $('palettes').children[i].focus({preventScroll:true});
@@ -158,7 +157,6 @@ function renderScore(){
   if(!attempt)return;
   const record=state.records[recordKey];
   $('score').textContent=number(scoreNow());
-  const count=board.pieces.length;
   $('record-group').textContent=recordLabel;
   $('record-best').textContent=record?number(record.score):'—';
   $('record-time').textContent=record?formatTime(record.elapsed):'—';
@@ -166,13 +164,10 @@ function renderScore(){
     $('record-'+id).textContent=number(state.totals[key]);
   if(attempt.finished){
     $('final-score').textContent=number(scoreNow())+' puntos';
-    $('result-detail').textContent=formatTime(attempt.elapsed)+' · '+attempt.errors+' '+(attempt.errors===1?'error':'errores')+' · '+(board.pieces.length+attempt.errors+attempt.undos*2)+' movimientos';
-    const b=bonuses(attempt,count);
-    $('result-bonus').textContent='+'+number(b.finish)+' resolución'+(b.perfect?' · +'+number(b.perfect)+' perfecta':'')+(b.speed?' · +'+number(b.speed)+' velocidad':'');
-    const step=state.mode==='free'?Math.min(MAX_PIECES-count,difficultyStep(attempt,count)):0;
-    $('result-next').textContent=state.mode==='free'?(step>0?'Siguiente tablero: '+(count+step)+' flechas (+'+step+').':'Siguiente tablero: '+MAX_PIECES+' flechas.'):'';
-    $('result-next').hidden=state.mode!=='free';
-    $('result-record').textContent=newRecord?'Nuevo récord personal.':record?'Récord personal · '+number(record.score)+' puntos':'';
+    const stats=[formatTime(attempt.elapsed),attempt.errors===1?'1 error':attempt.errors+' errores'];
+    if(attempt.hints)stats.push(attempt.hints===1?'1 pista':attempt.hints+' pistas');
+    $('result-detail').textContent=stats.join(' · ');
+    $('result-record').textContent=newRecord?'Nuevo récord':record?'Récord · '+number(record.score):'';
   }
 }
 function setupAttempt(){
@@ -234,7 +229,8 @@ function refreshListen(){
   listen.setAttribute('aria-pressed',String(replayTimer!==null));
   listen.disabled=!state.sound||!state.volume;
   listen.title=listen.disabled?'Activa el sonido en Opciones':'';
-  listen.textContent=replayTimer===null?'Escuchar composición':'Detener composición';
+  $('listen-label').textContent=replayTimer===null?'Escuchar':'Detener';
+  listen.setAttribute('aria-label',replayTimer===null?'Escuchar composición':'Detener reproducción');
 }
 function stopMusic(){
   clearTimeout(replayTimer);
@@ -288,7 +284,7 @@ function applySettings(){
   refreshListen();
   audio.setEnabled(state.sound);audio.setVolume(state.volume/100);
   $('sound').setAttribute('aria-pressed',String(state.sound));
-  $('volume').value=state.volume;$('volume-label').textContent=state.volume+'%';
+  $('volume').value=state.volume;
   $('volume').disabled=!state.sound;
   for(const [name,cls,prop] of [['contrast','is-dark','dark'],['large','is-large','large']]){
     root.classList.toggle(cls,!!state[prop]);$(name).setAttribute('aria-pressed',String(!!state[prop]));
@@ -300,13 +296,13 @@ function updateChoices(){
   $('form-selector').hidden=!forms;
   $('form-choice').replaceChildren(...names.map((name,i)=>{
     const option=document.createElement('option');option.value=i;
-    option.textContent=name+(state.attempts['form-'+i]?.finished?' · resuelto':'');return option;
+    option.textContent=name+(state.attempts['form-'+i]?.finished?' ✓':'');return option;
   }));
   $('form-choice').value=state.formIndex;
   const select=$('level');
   select.replaceChildren(...Array.from({length:LEVEL_COUNT},(_,i)=>{
     const option=document.createElement('option');option.value=i+1;
-    option.textContent='Nivel '+(i+1)+' · '+((i+1)*3)+' flechas'+(state.completed.includes(i+1)?' · resuelto':'');return option;
+    option.textContent='Nivel '+(i+1)+(state.completed.includes(i+1)?' ✓':'');return option;
   }));
   select.value=state.level;
   const total=mixTotal();
@@ -314,7 +310,7 @@ function updateChoices(){
   $('mix').replaceChildren(...Array.from({length:total},(_,i)=>{
     const option=document.createElement('option');option.value=i;
     const key=levelKey(state.level,i);
-    option.textContent=(i?'Tablero '+(i+1):'Original')+(state.attempts[key]?.finished?' · resuelto':'');
+    option.textContent=(i?'Tablero '+(i+1):'Original')+(state.attempts[key]?.finished?' ✓':'');
     return option;
   }));
   $('mix').value=mixNumber();
@@ -322,8 +318,7 @@ function updateChoices(){
   for(const b of root.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
   $('level-selector').hidden=state.mode!=='classic';
   $('free-selector').hidden=state.mode!=='free';
-  $('level-title').textContent=forms?names[state.formIndex]:state.mode==='classic'?levelName():state.mode==='daily'?new Intl.DateTimeFormat('es-MX',{dateStyle:'medium'}).format(new Date()):'Infinito '+state.freeRound;
-  $('advance').textContent=forms?(state.formIndex===names.length-1?'Jugar niveles →':'Siguiente forma →'):state.mode==='classic'?(state.level<LEVEL_COUNT?'Siguiente nivel →':'Jugar infinito →'):state.mode==='daily'?'Jugar nivel clásico':'Siguiente tablero →';
+  $('level-title').textContent=forms?names[state.formIndex]:state.mode==='classic'?levelName():state.mode==='daily'?new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short'}).format(new Date()):'Ronda '+state.freeRound;
 }
 function loadBoard(message){
   clearFlights();
@@ -339,7 +334,7 @@ function loadBoard(message){
   if(keep||mode==='forms'&&names[state.formIndex]!=='Órbitas'){
     board=mode==='classic'?classic(state.level):mode==='forms'?form(state.formIndex):
       mode==='daily'?variant(playKey,'Normal'):variant(playKey,state.difficulty,state.freeCount);
-    if(keep)message='Partida anterior. Reinicia para jugar el nuevo diseño.';
+    if(keep)message='Partida guardada.';
   }else{
     const count=mode==='classic'?state.level*3:mode==='forms'?9:mode==='daily'?14:state.freeCount;
     const circle=mode==='classic'?state.level===1||state.level%2===0:
@@ -356,7 +351,7 @@ function loadBoard(message){
       board=layout(count,seed,version);board.layout=version;
     }
     if((resume11||resume12)&&mode==='classic'&&state.level>1)
-      message='Partida anterior. En Opciones puedes recombinar sin perderla.';
+      message='Partida guardada.';
     if(prior?.layout!==board.layout){
       saved=[];
       state.attempts[playKey]=freshAttempt();
@@ -536,7 +531,7 @@ function remove(id,focus){
   if(win){
     const unlocked=palettes.find(p=>p[3]>priorSolved&&p[3]===state.totals.solved);
     $('unlocked').hidden=!unlocked;
-    if(unlocked)$('unlocked').textContent='Nueva paleta disponible · '+unlocked[0];
+    if(unlocked)$('unlocked').textContent='Paleta · '+unlocked[0];
     paint();
     play('win',p);updateChoices();
     say(number(scoreNow())+' puntos.');
@@ -646,7 +641,7 @@ $('sound').addEventListener('click',()=>{
 $('volume').addEventListener('input',e=>{
   state.volume=Number(e.target.value);audio.setVolume(state.volume/100);
   if(!state.volume)stopMusic();else refreshListen();
-  $('volume-label').textContent=state.volume+'%';save();
+  save();
 });
 $('volume').addEventListener('change',()=>{if(replayTimer===null)play('preview');});
 $('form-choice').addEventListener('change',e=>{state.formIndex=Number(e.target.value);loadBoard();closeMenu();});

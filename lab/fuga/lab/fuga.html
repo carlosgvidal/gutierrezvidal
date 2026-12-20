@@ -6,7 +6,7 @@
   <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
   <meta name="description" content="FUGA: un rompecabezas de flechas y trayectorias.">
   <meta name="theme-color" content="#F6F4EE">
-  <meta name="fuga-version" content="17">
+  <meta name="fuga-version" content="18">
   <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <link rel="icon" href="../../../public/assets/favicon.ico" sizes="any">
   <meta property="og:title" content="FUGA · Carlos Adolfo Gutiérrez Vidal">
@@ -15,7 +15,7 @@
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
   <link rel="stylesheet" href="/src/css/site-v2.2.css">
-  <link rel="stylesheet" href="fuga/style.css?v=17">
+  <link rel="stylesheet" href="fuga/style.css?v=18">
   <style>
     html:has(body.fuga-site-page) { height:auto; overflow-x:hidden; overflow-y:auto; }
     html.menu-open:has(body.fuga-site-page) { overflow:hidden; }
@@ -29,7 +29,6 @@
   <main class="fuga" id="fuga" aria-labelledby="game-title">
     <header class="fuga-top">
       <div class="fuga-identity">
-        <a class="fuga-back" href="/sistema.html" aria-label="Volver a Sistema" style="width:auto;min-width:44px;padding:0 8px;border-radius:0;font-size:14px;white-space:nowrap">← Sistema</a>
         <h1 id="game-title">FUGA<span aria-hidden="true">.</span></h1>
       </div>
       <div class="fuga-levelbar">
@@ -51,14 +50,20 @@
       </div>
       <div id="win" class="fuga-win" hidden>
         <div class="fuga-result"><b id="final-score">—</b></div>
-        <button type="button" id="advance">Siguiente nivel →</button>
-        <button type="button" id="listen">Escuchar composición</button>
+        <button type="button" id="advance">Siguiente <span aria-hidden="true">→</span></button>
+        <button type="button" id="listen" aria-pressed="false">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <g class="headphones"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/>
+              <rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/>
+            </g>
+            <rect class="stop" x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>
+          </svg>
+          <span id="listen-label">Escuchar</span>
+        </button>
         <details id="result-more">
-          <summary>Detalles de la partida</summary>
+          <summary>Detalles<span aria-hidden="true"></span></summary>
           <p id="result-detail"></p>
-          <p id="result-bonus"></p>
           <p id="result-record"></p>
-          <p id="result-next" hidden></p>
           <p id="unlocked" hidden></p>
           <button type="button" id="share">Compartir</button>
           <p id="share-error" role="status" hidden>No se pudo crear la tarjeta.</p>
@@ -89,41 +94,40 @@
         <button type="button" data-mode="classic" aria-pressed="true">Niveles</button>
         <button type="button" data-mode="forms" aria-pressed="false">Formas</button>
         <button type="button" data-mode="daily" aria-pressed="false">Diario</button>
-        <button type="button" data-mode="free" aria-pressed="false">Infinito</button>
+        <button type="button" data-mode="free" aria-pressed="false">Libre</button>
       </div>
       <div class="fuga-selector" id="level-selector">
-        <label for="level">Elegir nivel</label>
+        <label class="sr-only" for="level">Nivel</label>
         <select id="level"></select>
         <select id="mix" aria-label="Tableros de este nivel" hidden></select>
         <button type="button" id="remix">Recombinar</button>
       </div>
       <div class="fuga-selector" id="form-selector" hidden>
-        <label for="form-choice">Composición</label>
+        <label class="sr-only" for="form-choice">Forma</label>
         <select id="form-choice"></select>
       </div>
       <div class="fuga-selector" id="free-selector" hidden>
-        <label for="difficulty">Dificultad inicial</label>
+        <label class="sr-only" for="difficulty">Dificultad</label>
         <select id="difficulty"><option>Fácil</option><option selected>Normal</option><option>Difícil</option></select>
-        <button type="button" id="new-puzzle">Nuevo laberinto</button>
+        <button type="button" id="new-puzzle">Otra partida</button>
       </div>
       <div class="fuga-audio">
         <button type="button" id="sound" aria-pressed="true">Sonido</button>
-        <label for="volume">Volumen <output id="volume-label" for="volume">90%</output></label>
+        <label for="volume">Volumen</label>
         <input type="range" min="0" max="100" step="5" value="90" id="volume">
       </div>
       <details>
-        <summary>Paleta de color</summary>
+        <summary>Paleta</summary>
         <div id="palettes"></div>
-        <p id="palette-help"></p>
       </details>
       <details class="fuga-records">
-        <summary>Récords personales</summary>
+        <summary>Récords</summary>
         <dl class="fuga-record-list">
-          <dt>Partida actual</dt><dd id="score">0</dd>
-          <dt>Mejor puntuación · <span id="record-group"></span></dt><dd id="record-best">—</dd>
-          <dt>Menor tiempo</dt><dd id="record-time">—</dd>
-          <dt>Partidas resueltas</dt><dd id="record-solved">0</dd>
-          <dt>Partidas perfectas</dt><dd id="record-perfect">0</dd>
+          <dt>Puntos</dt><dd id="score">0</dd>
+          <dt>Récord · <span id="record-group"></span></dt><dd id="record-best">—</dd>
+          <dt>Mejor tiempo</dt><dd id="record-time">—</dd>
+          <dt>Resueltas</dt><dd id="record-solved">0</dd>
+          <dt>Perfectas</dt><dd id="record-perfect">0</dd>
           <dt>Racha perfecta</dt><dd id="record-streak">0</dd>
           <dt>Mejor racha</dt><dd id="record-best-streak">0</dd>
         </dl>
@@ -136,27 +140,28 @@
         </div>
       </details>
       <details class="fuga-list">
-        <summary>Jugar por lista</summary>
-        <p>Elige una flecha por su dirección y la ubicación de su punta. Desde el tablero también puedes jugar con Tab y Enter.</p>
+        <summary>Lista de flechas</summary>
         <p id="list-status" role="status" aria-live="polite"></p>
         <div id="piece-list" class="fuga-piece-list"></div>
       </details>
       <details>
         <summary>Cómo jugar</summary>
-        <p>Toca cualquier tramo de una flecha. La punta necesita una salida recta, incluso en las curvas. Puedes tocar la siguiente mientras la anterior sale.</p>
-        <p>El orden y las pausas cambian la música. Al terminar puedes volver a escucharla.</p>
-        <p>Recombinar genera otra disposición. Reiniciar repite el tablero. Tu avance se guarda en este dispositivo.</p>
+        <p>Toca una flecha si su punta tiene salida en línea recta. El trazo discontinuo indica qué la bloquea.</p>
+        <p>El orden y las pausas cambian la música.</p>
+        <p>Recombinar cambia la disposición. Reiniciar conserva la misma.</p>
+        <p>Tab para elegir y Enter para retirar.</p>
       </details>
       <details>
-        <summary>Cómo se suman los puntos</summary>
-        <p>Cada flecha suma 100 puntos y cada giro añade 25. El multiplicador de serie aumenta al encadenar 3, 5, 8 y 12 aciertos.</p>
-        <p>Un bloqueo resta 50 puntos, una pista 75 y deshacer devuelve la flecha y cuesta 100. Los tres interrumpen la serie. La dificultad multiplica ganancias y descuentos.</p>
-        <p>Hay bonos por terminar, por velocidad y por jugar sin errores, pistas ni deshacer. Puedes pensar sin límite. El reloj se pausa en Opciones y durante las salidas.</p>
+        <summary>Puntuación</summary>
+        <p>Flecha +100 · Giro +25</p>
+        <p>Bloqueo −50 · Pista −75 · Deshacer −100 y se anulan los puntos de la flecha.</p>
+        <p>La dificultad multiplica estos valores. Una serie de aciertos aumenta los puntos. Un bloqueo, una pista o deshacer corta la serie.</p>
+        <p>Hay bonos por terminar, por velocidad y por resolver sin errores ni ayudas.</p>
       </details>
     </dialog>
     <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
-  <script type="module" src="fuga/game-v13.mjs?v=17"></script>
+  <script type="module" src="fuga/game-v13.mjs?v=18"></script>
   <div data-site-footer></div>
   <script src="/src/js/site-shell-v2.1.js"></script>
 </body>

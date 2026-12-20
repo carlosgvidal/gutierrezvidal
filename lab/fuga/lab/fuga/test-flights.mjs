@@ -18,6 +18,8 @@ const root=$('fuga');for(const id of ['cells','art','piece-list','options','menu
 for(const id of ['menu','hint','undo','reset','advance','sound','contrast','large','new-puzzle','close-menu'])$(id).tagName='button';
 const freeMode=new El('button');freeMode.dataset.mode='free';root.append(freeMode);
 const formsMode=new El("button");formsMode.dataset.mode="forms";root.append(formsMode);
+const dailyMode=new El('button');dailyMode.dataset.mode='daily';root.append(dailyMode);
+const levelsMode=new El('button');levelsMode.dataset.mode='classic';root.append(levelsMode);
 let now=0,tick;
 Object.defineProperty(globalThis,'performance',{value:{now:()=>now}, configurable:true});
 globalThis.document={getElementById:$,createElement:t=>new El(t),createElementNS:(ns,t)=>new El(t),hidden:false,events:{},addEventListener(k,fn){this.events[k]=fn;}};
@@ -36,6 +38,14 @@ globalThis.AudioContext=class {
   createBuffer(_,count){const data=new Float32Array(count);return {getChannelData:()=>data};}
   createBufferSource(){return {connect(){},start(t){const data=this.buffer.getChannelData(0);tones.push([data.reduce((sum,v)=>sum+v*v,0),t]);},stop(){}};}
 };
+const {readFileSync}=await import('node:fs');
+const markup=readFileSync(new URL('../fuga.html',import.meta.url),'utf8');
+assert.doesNotMatch(markup,/fuga-back|sistema\.html|infinito|siguiente tablero/i);
+assert.match(markup,/<summary>Detalles<span/);
+assert.match(markup,/id="listen"[\s\S]*class="headphones"[\s\S]*id="listen-label">Escuchar/);
+const nextLabel=markup.match(/id="advance">([^<]+)/)[1].trim();
+assert.equal(nextLabel,'Siguiente');
+$('advance').textContent=nextLabel;
 await import('./game-v13.mjs');
 const state=()=>JSON.parse(db['gv-fuga-v9']);
 let queue=[];
@@ -68,7 +78,7 @@ const originalTimeout=globalThis.setTimeout;
 let scheduled;
 globalThis.setTimeout=(fn,delay)=>scheduled={fn,delay};
 $('listen').events.click();
-assert.equal($('listen').textContent,'Detener composición');assert.equal($('listen').attrs['aria-pressed'],'true');
+assert.equal($('listen-label').textContent,'Detener');assert.equal($('listen').attrs['aria-pressed'],'true');
 for(const delay of [310,600]){
   assert.equal(scheduled.delay,delay);
   now+=delay;scheduled.fn();
@@ -76,10 +86,10 @@ for(const delay of [310,600]){
 globalThis.setTimeout=originalTimeout;
 assert.deepEqual(tones,live);
 document.hidden=true;document.events.visibilitychange();
-assert.equal($('listen').textContent,'Escuchar composición');
+assert.equal($('listen-label').textContent,'Escuchar');
 document.hidden=false;document.events.visibilitychange();
 $('listen').events.click();$('listen').events.click();
-assert.equal($('listen').textContent,'Escuchar composición');
+assert.equal($('listen-label').textContent,'Escuchar');
 $('reset').events.click();tap(2);
 $('level').events.change({target:{value:6}});run();
 assert.equal($('remaining').textContent,'18 flechas');
@@ -135,3 +145,21 @@ for(let i=0;i<2;i++){
 }
 assert.ok(current().gaps[1]>1800&&current().gaps[1]<4200);
 console.log('Finger movement, successful taps and compressed pauses OK');
+
+// The primary action keeps its label even at the end of a sequence.
+const checkNext=()=>assert.equal($('advance').textContent,'Siguiente');
+checkNext();
+$('level').events.change({target:{value:20}});checkNext();
+$('advance').events.click();checkNext();
+assert.equal(state().mode,'free');
+assert.match($('level-title').textContent,/^Ronda /);
+const round=state().freeRound;
+$('advance').events.click();checkNext();
+assert.equal(state().freeRound,round+1);
+dailyMode.events.click();checkNext();assert.equal(state().mode,'daily');
+$('advance').events.click();checkNext();assert.equal(state().mode,'classic');
+formsMode.events.click();checkNext();
+$('advance').events.click();checkNext();assert.equal(state().formIndex,1);
+$('form-choice').events.change({target:{value:5}});checkNext();
+$('advance').events.click();checkNext();assert.equal(state().mode,'classic');
+console.log('Four modes, final levels, playback and disclosure labels OK');
