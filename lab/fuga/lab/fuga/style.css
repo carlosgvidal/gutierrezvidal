@@ -246,17 +246,3 @@ body { background:#f6f4ee; }
   .fuga[data-palette="Oliva"] { --board:#e8e9dc; --ink:#48583d; --bg:#f5f5ed; }
   .fuga[data-palette="Nocturno"] { --board:#202a30; --ink:#b9c9c7; --bg:#172126; }
 }
-
-/* FUGA — material palette adapted from EVA; game-local only. */
-@media (forced-colors:none) {
- .fuga:not(.is-dark) { --fg:#181715; --bg:#f7f6f2; --board:#f6f4ef; --ink:#181715; --line:#d4d0c7; --muted:#5e5953; --accent:#785d30; --tint:#eee4d5; --warning:#a13e27; }
- .fuga:not(.is-dark)[data-palette="Sumi"] { --board:#f7f6f2; --ink:#000; }
- .fuga:not(.is-dark)[data-palette="Índigo"] { --board:#e7e5ec; --ink:#39364b; }
- .fuga:not(.is-dark)[data-palette="Terracota"] { --board:#eee4d5; --ink:#874d3f; }
- .fuga:not(.is-dark)[data-palette="Oliva"] { --board:#e8e9dc; --ink:#48583d; }
- .fuga.is-dark,.fuga[data-palette="Nocturno"] { --fg:#f7f6f2; --bg:#181715; --board:#22211f; --ink:#f7f6f2; --line:#56514a; --muted:#b7b4c4; --accent:#c4a361; --tint:#393128; --warning:#f4a288; }
- .fuga .fuga-piece.is-marked { color:var(--accent); }
-}
-.fuga .fuga-board,.fuga .fuga-menu,.fuga .fuga-win,.fuga button:not(.fuga-head),.fuga select,.fuga .fuga-modes,.fuga .fuga-back { border-radius:0; box-shadow:none; }
-.fuga .fuga-scorebar > div > span,.fuga #remaining,.fuga .fuga-status { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-.fuga .fuga-art > g[opacity] { opacity:.18; }
