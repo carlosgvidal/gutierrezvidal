@@ -31,8 +31,9 @@ let old={mode:'classic',level:1,freeRound:1,freeSeed:1,difficulty:'Normal',recor
 let db={'gv-fuga-v3':JSON.stringify(old)};globalThis.localStorage={getItem:k=>db[k]??null,setItem:(k,v)=>{db[k]=v;}};
 const tones=[],stops=[];
 const param=()=>({value:0,setValueAtTime(){},setTargetAtTime(){},cancelScheduledValues(){},exponentialRampToValueAtTime(){}});
+let audioClock=0;
 globalThis.AudioContext=class {
-  state='running';currentTime=0;
+  state='running';get currentTime(){return audioClock;}
   createGain(){return {gain:param(),connect(){}};}
   createDynamicsCompressor(){return {threshold:{},knee:{},ratio:{},attack:{},release:{},connect(){}};}
   createBuffer(_,count){const data=new Float32Array(count);return {duration:count/24000,getChannelData:()=>data};}
@@ -267,3 +268,16 @@ assert.equal(stops.length,1);
 assert.ok(stops[0]>.5&&stops[0]<.7);
 legato.clear();
 console.log('Ties, crossfades and blocked taps OK');
+
+// 1.15 s at 110 Hz is 126.5 periods. The next sustain must not start
+// in phase opposition, and the main attack must stay on the gesture.
+tones.length=0;
+const repeated={...hold,midi:45,timbre:'phase'};
+legato.play([repeated]);
+audioClock=1.15;
+legato.play([{...note,at:0},repeated]);
+assert.equal(tones.length,3);
+assert.ok(Math.abs(tones[1][1]-tones[0][1]-audioClock)<1e-6);
+assert.ok(Math.abs((tones[2][1]-tones[0][1])*110-127)<1e-6);
+legato.clear();
+console.log('Same-pitch sustain renewal and independent attacks OK');

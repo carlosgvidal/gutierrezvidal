@@ -4,7 +4,7 @@ import {layout,profile} from './composition.mjs?v=25';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,orientation,activePieces,levelSize,initialCount} from './engine-v9.mjs?v=24';
-import {createSound,compose} from './sound-v13.mjs?v=24';
+import {createSound,compose} from './sound-v13.mjs?v=26';
 import {names,form} from './forms.mjs?v=22';
 import {freshAttempt,points,difficultyStep,registerResult,formatTime,credit} from './score-v10.mjs';
 const $=id=>document.getElementById(id);

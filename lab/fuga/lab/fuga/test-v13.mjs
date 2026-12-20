@@ -220,6 +220,9 @@ for(const family of families){
   const take=compose(gestures.map(g=>({...g,family,opened:[],gap:200})),4);
   for(const {notes} of take.slice(0,-1))assert.equal(notes.filter(n=>n.role==='continuity').length,1);
   const samples=renderTone(take[0].notes.find(n=>n.role==='continuity'));
+  // A long buffer can still be nearly silent between quick moves.
+  const power=(a,b)=>samples.slice(a,b).reduce((s,x)=>s+x*x,0)/(b-a);
+  assert.ok(power(1200,3600)>power(24000,26400)*.15,family+" weak sustain at 50–150 ms");
   const window=samples.slice(48000,54000);
   assert.ok(window.length===6000&&window.reduce((s,x)=>s+x*x,0)/window.length>.001);
   assert.ok(samples.length<=24000*4);

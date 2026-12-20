@@ -357,8 +357,11 @@ export function renderTone(spec,sr=24000){
     return {freq,weight,a:2*radius*Math.cos(angle),b:radius*radius,
       scale:Math.sin(angle),z:0,last:0};
   }).filter(p=>p.freq<sr*.43);
-  for(let i=0;i<samples.length;i++){
-    const x=i/samples.length,time=i/sr;
+  // Let the resonators reach playing strength before the sustained line
+  // enters. Only its audible portion belongs to the 3.6 s buffer.
+  const warmup=spec.role==='continuity'?sr:0;
+  for(let i=-warmup;i<samples.length;i++){
+    const x=i/samples.length,time=(i+warmup)/sr;
     seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
     const white=seed/2147483648;
     noise=.67*noise+.33*white;
@@ -379,6 +382,7 @@ export function renderTone(spec,sr=24000){
       p.last=p.z;p.z=y;
       value+=y*p.weight;
     }
+    if(i<0)continue;
     if(t==='vibra'||t==='phase')value*=.83+.17*Math.cos(2*Math.PI*5.2*time);
     if(t==='clay'||t==='bass')
       value+=6*Math.sin(2*Math.PI*hz*(time+.009*(1-Math.exp(-75*time))))*Math.exp(-5*x);
@@ -428,7 +432,7 @@ export function createSound() {
   }
   const cache=new Map();
   function buffer(spec){
-    const key=[spec.timbre,spec.midi,spec.decay,spec.attack].join('/');
+    const key=[spec.timbre,spec.midi,spec.decay,spec.attack,spec.role==='continuity'].join('/');
     if(cache.has(key))return cache.get(key);
     const samples=renderTone(spec);
     const data=ctx.createBuffer(1,samples.length,24000);
@@ -453,7 +457,7 @@ export function createSound() {
     if(spec.role==='continuity'){
       held=voice;held.midi=spec.midi;held.timbre=spec.timbre;
       gain.gain.value=0;
-      gain.gain.setTargetAtTime(spec.amp,onset,.065);
+      gain.gain.setTargetAtTime(spec.amp,onset,.045);
     }
     active.add(voice);
     osc.onended=()=>{active.delete(voice);if(held===voice)held=null;osc.disconnect();gain.disconnect();stereo?.disconnect();};
@@ -493,15 +497,23 @@ export function createSound() {
         // Crossfade only on a played gesture. A blocked tap must not cut
         // the line. A long pause lets the finite buffer die away naturally.
         const next=notes.find(n=>n.role==='continuity');
-        const tied=next&&held&&held.midi===next.midi&&held.timbre===next.timbre&&held.end-start>2.5;
+        const same=next&&held&&held.end>start&&held.midi===next.midi&&held.timbre===next.timbre;
+        const tied=same&&held.end-start>2.5;
+        // Renew a repeated pitch on the next whole cycle. Opposite phases
+        // can cancel during the overlap. Other attacks stay on the tap.
+        let entry=start;
+        if(same&&!tied){
+          const hz=440*2**((next.midi-69)/12);
+          entry=held.onset+Math.ceil((start-held.onset)*hz)/hz;
+        }
         if(Array.isArray(event)&&held&&held.end>start&&!tied){
-          held.gain.gain.setTargetAtTime(0,start,.105);
-          held.fadeAt=start;
-          held.osc.stop(Math.min(held.end,start+.58));
+          held.gain.gain.setTargetAtTime(0,entry,.105);
+          held.fadeAt=entry;
+          held.osc.stop(Math.min(held.end,entry+.58));
           held=null;
         }
         notes.forEach((spec,i)=>{
-          if(!tied||spec!==next)note(spec,start,buffers[i]);
+          if(!tied||spec!==next)note(spec,spec===next?entry:start,buffers[i]);
         });
         balance(start);
       }};
