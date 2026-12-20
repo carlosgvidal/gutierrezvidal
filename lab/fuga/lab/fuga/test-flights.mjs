@@ -150,7 +150,31 @@ console.log('Finger movement, successful taps and compressed pauses OK');
 const checkNext=()=>assert.equal($('advance').textContent,'Siguiente');
 checkNext();
 $('level').events.change({target:{value:20}});checkNext();
-$('advance').events.click();checkNext();
+function finishBoard(count,seed){
+  const b=layout(count,seed),history=[];
+  while(history.length<count){
+    const id=choices(b,history)[0].id;
+    tap(id);history.push(id);
+  }
+  assert.equal($('win').hidden,false);
+}
+$('sound').events.click();
+for(const level of [20,21]){
+  assert.equal($('remaining').textContent,level*3+' flechas');
+  finishBoard(level*3,'level'+level);
+  $('advance').events.click();checkNext();
+  assert.equal(state().mode,'classic');
+  assert.equal(state().level,level+1);
+}
+assert.equal($('remaining').textContent,'66 flechas');
+const first22=choices(layout(66,'level22'),[])[0].id;
+tap(first22);
+await import('./game-v13.mjs?resume22');
+assert.equal(state().level,22);
+assert.deepEqual(state().plays['classic-22'],[first22]);
+assert.equal($('remaining').textContent,'65 flechas');
+assert.equal($('level').children.length,22);
+freeMode.events.click();
 assert.equal(state().mode,'free');
 assert.match($('level-title').textContent,/^Ronda /);
 const round=state().freeRound;
@@ -181,3 +205,22 @@ const signature=gap=>passage(gap).map(p=>p.notes.map(n=>[n.role,n.midi]));
 assert.deepEqual(signature(479),signature(480));
 assert.equal(passage(479)[3].gap,479);
 console.log('Pending voices and stable orchestration at 479–480 ms OK');
+
+const saved60={...state(),mode:'free',difficulty:'Normal',freeCount:60,freeSeed:90,freeRound:26,sound:false};
+db['gv-fuga-v9']=JSON.stringify(saved60);
+await import('./game-v13.mjs?free60');
+assert.equal($('remaining').textContent,'60 flechas');
+finishBoard(60,'free-Normal-90');
+const solved60=state();
+for(const [errors,expected] of [[20,61],[1,63],[0,65]]){
+  solved60.attempts['free-Normal-90'].errors=errors;
+  db['gv-fuga-v9']=JSON.stringify(solved60);
+  await import('./game-v13.mjs?step'+expected);
+  $('advance').events.click();
+  assert.equal(state().freeCount,expected);
+  assert.equal(state().freeRound,27);
+  await import('./game-v13.mjs?resume'+expected);
+  assert.equal($('remaining').textContent,expected+' flechas');
+  assert.deepEqual(state().plays['classic-22'],[first22]);
+}
+console.log('Levels 20–22, partial save, free 60 → 61/63/65 and reload OK');

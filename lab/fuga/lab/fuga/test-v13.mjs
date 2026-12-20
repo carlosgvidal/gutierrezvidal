@@ -25,14 +25,15 @@ function check(count,seed){
   }
   return Math.max(...b.pieces.map(p=>p.cells.length));
 }
-for(let i=1;i<=20;i++){
+for(let i=1;i<=30;i++){
   const longest=check(i*3,'level'+i);
   assert.ok(longest>=10);
 }
 for(let n=3;n<=60;n++)for(let j=0;j<12;j++)check(n,'free-'+n+'-'+j);
+for(const count of [61,63,65,72,90,120,150])check(count,'free-Normal-'+count);
 import {families,profile,familyOf} from './composition.mjs';
 import {score} from './sound-v13.mjs';
-for(let level=1;level<=20;level++){
+for(let level=1;level<=30;level++){
   const modes=new Set(Array.from({length:6},(_,i)=>familyOf('classic-'+level+'-mix-'+(i+1))));
   assert.equal(modes.size,6);
 }
@@ -51,7 +52,7 @@ const shape=b=>b.pieces.map(p=>p.cells);
 const before=shape(b);
 profile('different-key',b);
 assert.deepEqual(shape(layout(18,'level6')),before);
-console.log('20 levels, 696 variants, six families and musical phrases OK');
+console.log('30 levels, 696 variants, six families and musical phrases OK');
 
 import {compose} from './sound-v13.mjs';
 const gestures=[1,5,2,8].map((x,i)=>({x,y:3,size:10,orientation:i,length:10,

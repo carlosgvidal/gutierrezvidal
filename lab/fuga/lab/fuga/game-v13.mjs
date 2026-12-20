@@ -1,8 +1,8 @@
 import {touchTarget} from './touch.mjs';
-import {layout,profile} from './composition.mjs?v=16';
+import {layout,profile} from './composition.mjs?v=21';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
-import {classic,variant,direction,activePieces,DIRECTIONS,LEVEL_COUNT,MAX_PIECES,initialCount} from './engine-v9.mjs';
+import {classic,variant,direction,activePieces,DIRECTIONS,levelSize,initialCount} from './engine-v9.mjs?v=21';
 import {createSound,compose} from './sound-v13.mjs?v=20';
 import {names,form} from './forms.mjs';
 import {freshAttempt,points,difficultyStep,registerResult,formatTime,credit} from './score-v10.mjs';
@@ -28,9 +28,10 @@ function load(){
   const settings={};
   for(const key of ['mode','level','difficulty','freeSeed','freeRound','sound','volume','dark','large','still'])
     if(previous[key]!==undefined)settings[key]=previous[key];
-  if(Number.isInteger(settings.level))settings.level=Math.max(1,Math.min(LEVEL_COUNT,settings.level));
+  // Only pre-v9 saves used these ranges.
+  if(Number.isInteger(settings.level))settings.level=Math.max(1,Math.min(20,settings.level));
   if(Number.isInteger(settings.freeRound))
-    settings.freeCount=Math.min(MAX_PIECES,initialCount(settings.difficulty)+Math.max(0,settings.freeRound-1));
+    settings.freeCount=Math.min(60,initialCount(settings.difficulty)+Math.max(0,settings.freeRound-1));
   return {...defaults,...settings};
 }
 let state=load();
@@ -47,17 +48,20 @@ function mixTotal(){
   return total;
 }
 if(!['classic','daily','free','forms'].includes(state.mode))state.mode='classic';
-if(!Number.isInteger(state.level)||state.level<1||state.level>LEVEL_COUNT)state.level=1;
+if(!Array.isArray(state.completed))state.completed=[];
+// Keep all previously accessible levels, plus the next one after a win.
+function levelCount(){
+  return state.completed.reduce((last,n)=>Number.isSafeInteger(n)&&n>0?Math.max(last,n+1):last,21);
+}
+if(!Number.isSafeInteger(state.level)||state.level<1||state.level>levelCount())state.level=1;
 if(!['Fácil','Normal','Difícil'].includes(state.difficulty))state.difficulty='Normal';
 if(!Number.isInteger(state.freeSeed)||state.freeSeed<1)state.freeSeed=1;
 if(!Number.isInteger(state.freeRound)||state.freeRound<1)state.freeRound=1;
-if(!Number.isInteger(state.freeCount)||state.freeCount<3)state.freeCount=initialCount(state.difficulty);
-state.freeCount=Math.min(MAX_PIECES,state.freeCount);
+if(!Number.isSafeInteger(state.freeCount)||state.freeCount<3)state.freeCount=initialCount(state.difficulty);
 if(!Number.isFinite(state.volume))state.volume=90;
 state.volume=Math.max(0,Math.min(100,state.volume));
 state.sound=state.sound!==false;
 if(!state.plays||typeof state.plays!=='object')state.plays={};
-if(!Array.isArray(state.completed))state.completed=[];
 // Version 9 score records and attempts are independent from earlier versions.
 for(const key of ['attempts','records'])if(!state[key]||typeof state[key]!=='object'||Array.isArray(state[key]))state[key]={};
 if(!state.totals||typeof state.totals!=='object')state.totals={};
@@ -300,7 +304,7 @@ function updateChoices(){
   }));
   $('form-choice').value=state.formIndex;
   const select=$('level');
-  select.replaceChildren(...Array.from({length:LEVEL_COUNT},(_,i)=>{
+  select.replaceChildren(...Array.from({length:levelCount()},(_,i)=>{
     const option=document.createElement('option');option.value=i+1;
     option.textContent='Nivel '+(i+1)+(state.completed.includes(i+1)?' ✓':'');return option;
   }));
@@ -336,7 +340,7 @@ function loadBoard(message,letRing=false){
       mode==='daily'?variant(playKey,'Normal'):variant(playKey,state.difficulty,state.freeCount);
     if(keep)message='Partida guardada.';
   }else{
-    const count=mode==='classic'?state.level*3:mode==='forms'?9:mode==='daily'?14:state.freeCount;
+    const count=mode==='classic'?levelSize(state.level):mode==='forms'?9:mode==='daily'?14:state.freeCount;
     const circle=mode==='classic'?state.level===1||state.level%2===0:
       mode==='free'?state.freeRound%2===1:mode==='forms'||new Date().getDate()%2===1;
     const seed=mode==='classic'&&!mixNumber()?'level'+state.level:playKey;
@@ -657,7 +661,7 @@ $('level').addEventListener('change',e=>{state.level=Number(e.target.value);load
 $('difficulty').addEventListener('change',e=>{state.difficulty=e.target.value;state.freeCount=initialCount(state.difficulty);state.freeRound=1;state.freeSeed++;loadBoard();closeMenu();});
 function nextFree(adapt){
   if(adapt&&state.mode==='free'&&attempt.finished)
-    state.freeCount=Math.min(MAX_PIECES,board.pieces.length+difficultyStep(attempt,board.pieces.length));
+    state.freeCount=board.pieces.length+difficultyStep(attempt,board.pieces.length);
   state.mode='free';state.freeSeed++;state.freeRound++;
 }
 $('new-puzzle').addEventListener('click',()=>{nextFree(true);loadBoard();closeMenu();});
@@ -667,7 +671,7 @@ $('advance').addEventListener('click',()=>{
   if(state.mode==='forms'){
     if(state.formIndex<names.length-1)state.formIndex++;
     else state.mode='classic';
-  }else if(state.mode==='classic'&&state.level<LEVEL_COUNT)state.level++;
+  }else if(state.mode==='classic')state.level++;
   else if(state.mode==='daily')state.mode='classic';
   else nextFree(true);
   loadBoard(undefined,true);

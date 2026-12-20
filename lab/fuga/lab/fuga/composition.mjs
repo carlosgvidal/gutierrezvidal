@@ -104,9 +104,12 @@ function build(n,count,seed,family,version){
     return false;
   }
   if(arcFirst?!curve(true):!walk(true))return null;
+  // On larger grids, a full-width stroke uses O(n) cells. Scale their
+  // number with the side, leaving room for all remaining arrowheads.
+  const wide=count>60;
   if(serial){
     const start=1+Math.floor(rng()*2);
-    for(let j=0;j<n&&pieces.length<Math.ceil(count*.55);j++){
+    for(let j=0;j<(wide?Math.ceil(n*.42):n)&&pieces.length<Math.ceil(count*.55);j++){
       const cells=[];
       for(let k=start;k<n-1-j%3;k++){
         const row=modern?(axis+1+j)%n:j;
@@ -116,9 +119,9 @@ function build(n,count,seed,family,version){
       if(cells.length>=3)put({cells,bar:true});
     }
   }
-  if(circular)for(let i=0;i<(drift?Math.ceil(count/7):nested?2:1)&&pieces.length<count-1;i++)if(!curve(false))break;
+  if(circular)for(let i=0;i<(drift?Math.ceil(wide?n/4:count/7):nested?2:1)&&pieces.length<count-1;i++)if(!curve(false))break;
   if((drift||nested)&&!curves.length)return null;
-  for(let i=0;i<Math.ceil(count/(serial?16:8))&&pieces.length<count;i++)if(!walk(false))break;
+  for(let i=0;i<Math.ceil(wide?n/(serial?6:3):count/(serial?16:8))&&pieces.length<count;i++)if(!walk(false))break;
   const pairs=[];
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(free([x,y])){
     for(const v of [[x+1,y],[x,y+1]])if(free(v))pairs.push([[x,y],v]);
@@ -181,7 +184,11 @@ export function layout(count,seed,version=16){
     if(b&&(!best||b.rank>best.rank))best=b;
     if(i>=(version>=16&&count>=12?23:11)&&best&&best.rank>1)break;
   }
-  if(!best)return legacyLayout(count,seed,family==='deriva'||family==='inscripcion');
+  if(!best){
+    const fallback=legacyLayout(count,seed,family==='deriva'||family==='inscripcion');
+    if(count>60)fallback.family=family;
+    return fallback;
+  }
   const {n,pieces,reserved,grid,curves,stages}=best;
   // Extend short tails only where they cannot obstruct a prior stage.
   const earliest=new Map();

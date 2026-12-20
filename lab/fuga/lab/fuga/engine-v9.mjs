@@ -54,9 +54,10 @@ function random(seed) {
   return ()=>{ h=(h+0x6D2B79F5)|0; let t=Math.imul(h^(h>>>15),1|h); t^=t+Math.imul(t^(t>>>7),61|t); return ((t^(t>>>14))>>>0)/4294967296; };
 }
 const pick=(a,r)=>a[Math.floor(r()*a.length)];
-// Twenty three-arrow steps reach the previous game's maximum board density.
-export const MAX_PIECES=60;
-export const LEVEL_COUNT=MAX_PIECES/3;
+// Retain named exports for cached clients up to v20 only.
+export const MAX_PIECES=60, LEVEL_COUNT=20;
+// The level selector expands as the player completes new boards.
+export const levelSize=level=>Math.max(3,level*3);
 export const initialCount=difficulty=>difficulty==='Fácil'?7:difficulty==='Difícil'?25:14;
 function configForCount(target) {
   // Larger boards also permit longer, more interdependent arrow trajectories.
@@ -65,7 +66,7 @@ function configForCount(target) {
     spacing:target>=19?2:target>=5?1:0};
 }
 export function levelConfig(level) {
-  return configForCount(Math.max(3,Math.min(MAX_PIECES,level*3)));
+  return configForCount(levelSize(level));
 }
 export function tutorial() {
   return {n:4,pieces:[
@@ -175,5 +176,5 @@ export function classic(level) {
   return generate('fuga-classic-v9-'+level,levelConfig(level));
 }
 export function variant(seed,difficulty,count=initialCount(difficulty)) {
-  return generate('fuga-variant-v9-'+seed,configForCount(Math.max(3,Math.min(MAX_PIECES,count))));
+  return generate('fuga-variant-v9-'+seed,configForCount(Math.max(3,count)));
 }
