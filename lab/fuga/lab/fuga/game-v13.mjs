@@ -5,7 +5,7 @@ import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,activePieces,DIRECTIONS,LEVEL_COUNT,MAX_PIECES,initialCount} from './engine-v9.mjs';
 import {createSound,compose} from './sound-v13.mjs?v=16';
 import {names,form} from './forms.mjs';
-import {freshAttempt,points,penalty,bonuses,difficultyStep,registerResult,formatTime,credit,chainFactor} from './score-v10.mjs';
+import {freshAttempt,points,bonuses,difficultyStep,registerResult,formatTime,credit} from './score-v10.mjs';
 const $=id=>document.getElementById(id);
 const root=$('fuga'), cells=$('cells'), art=$('art'), status=$('status'), list=$('piece-list');
 const KEY='gv-fuga-v9';
@@ -67,20 +67,6 @@ if(!Number.isInteger(state.palette)||state.palette<0||state.palette>5)state.pale
 let attempt, recordKey, recordLabel, clockStart=null, newRecord=false;
 const number=n=>n.toLocaleString('es-MX');
 const scoreNow=()=>points(attempt,board,removed);
-let feedbackTimer;
-function flashScore(message,delta){
-  say(message);
-  if(delta!==0){
-    const score=$('score');
-    score.classList.remove('score-gain','score-loss');
-    // Reflow allows repeated identical gains to animate on consecutive moves.
-    void score.offsetWidth;
-    score.classList.add(delta>0?'score-gain':'score-loss');
-  }
-  clearTimeout(feedbackTimer);
-  const key=playKey;
-  feedbackTimer=setTimeout(()=>{if(playKey===key&&status.textContent===message&&!attempt.finished)say('');},1600);
-}
 const palettes=[
   ['Grafito','#f0ede4','#46545a',0],['Sumi','#e8e4da','#393d39',1],
   ['Índigo','#e8eaf0','#35466b',3],['Terracota','#f1e6da','#874d3f',5],
@@ -149,9 +135,12 @@ async function shareResult(){
   }
   const link=document.createElement('a');link.href=URL.createObjectURL(blob);
   link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-  say('Tarjeta de resultado en PNG. Descarga solicitada.');
+  say('Descarga solicitada.');
 }
-$('share').addEventListener('click',()=>shareResult().catch(()=>say('No se pudo crear la tarjeta.')));
+$('share').addEventListener('click',()=>{
+  $('share-error').hidden=true;
+  shareResult().catch(()=>{$('share-error').hidden=false;});
+});
 
 function syncClock(){
   const now=performance.now();
@@ -159,7 +148,7 @@ function syncClock(){
   clockStart=null;
 }
 function resumeClock(){
-  if(attempt&&!attempt.finished&&!document.hidden&&!menu.open&&!flights.size&&clockStart===null)clockStart=performance.now();
+  if(attempt&&!attempt.finished&&!document.hidden&&$('restart-choice').hidden&&!menu.open&&!flights.size&&clockStart===null)clockStart=performance.now();
 }
 function checkpoint(){
   if(!attempt)return;
@@ -213,14 +202,13 @@ function setupAttempt(){
 const flights=new Set();
 let pendingFocus=false;
 let board,removed=[],playKey,marked=null,markBlocked=false,markProblem=null;
-function say(message,accessible=message){
-  status.classList.toggle('quiet',!message);
+function say(accessible){
   status.textContent=accessible;
   $('list-status').textContent=accessible;
 }
 function closeMenu(){if(menu.open){menu.close();resumeClock();}}
 menu.addEventListener('close',resumeClock);
-$('menu').addEventListener('click',()=>{syncClock();lastStroke=null;save();menu.showModal();});
+$('menu').addEventListener('click',()=>{closeRestart();syncClock();lastStroke=null;save();menu.showModal();});
 $('close-menu').addEventListener('click',closeMenu);
 menu.addEventListener('click',e=>{
   if(e.target!==menu)return;
@@ -243,9 +231,10 @@ function context(p){
 let lastStroke=null,replayTimer=null;
 const listen=$('listen');
 function refreshListen(){
+  listen.setAttribute('aria-pressed',String(replayTimer!==null));
   listen.disabled=!state.sound||!state.volume;
-  listen.textContent=listen.disabled?'Activa el sonido para escuchar':
-    replayTimer===null?'Escuchar composición':'Detener composición';
+  listen.title=listen.disabled?'Activa el sonido en Opciones':'';
+  listen.textContent=replayTimer===null?'Escuchar composición':'Detener composición';
 }
 function stopMusic(){
   clearTimeout(replayTimer);
@@ -283,14 +272,6 @@ listen.addEventListener('click',()=>{
   refreshListen();
 });
 
-function intro(){
-  if(state.totals.solved||removed.length)return '';
-  return board.pieces.some(p=>p.curve)?'Cada flecha sale en línea recta desde la punta.':'Retira las flechas con salida libre.';
-}
-function afterMove(message){
-  if(!active().length)say('', 'Tablero despejado.');
-  else say(message||'');
-}
 const point=([x,y])=>[x*64+32,y*64+32];
 
 function svg(tag,attrs={},content){
@@ -346,7 +327,7 @@ function updateChoices(){
 }
 function loadBoard(message){
   clearFlights();
-  clearTimeout(feedbackTimer);
+  closeRestart();
   if(attempt){syncClock();save();}
   const mode=state.mode;
   playKey=mode==='classic'?levelKey(state.level,mixNumber()):mode==='forms'?'form-'+state.formIndex:
@@ -392,7 +373,7 @@ function loadBoard(message){
   board.profile=profile(playKey,board);
   clearMark();setupAttempt();
   updateChoices();render();
-  afterMove(message||intro());
+  say(message||'');
   save();
 }
 function renderArt(){
@@ -432,9 +413,11 @@ function drawPiece(p){
   return g;
 }
 function focusResult(){
-  (listen.disabled?$('advance'):listen).focus({preventScroll:true});
+  $('advance').focus({preventScroll:true});
 }
 function render(focus,reveal=false){
+  closeRestart();
+  $('share-error').hidden=true;
   $('result-more').open=false;
   $('win').scrollTop=0;
   $('win').classList.toggle('reveal',reveal&&!state.still);
@@ -465,6 +448,9 @@ function render(focus,reveal=false){
   }
   renderArt();
   $('remaining').textContent=pieces.length+' '+(pieces.length===1?'flecha':'flechas');
+  // Keep existing handlers and keyboard access when the controls move.
+  const controls=pieces.length?$('actions'):$('result-controls');
+  if($('undo').parentElement!==controls)controls.append($('undo'),$('reset'));
   $('undo').disabled=!removed.length;$('hint').disabled=!pieces.length;$('reset').disabled=false;
   renderScore();
   $('win').hidden=pieces.length!==0||flights.size>0;
@@ -519,6 +505,7 @@ function launch(p){
   requestAnimationFrame(frame);
 }
 function remove(id,focus){
+  closeRestart();
   const pieces=active(),p=pieces.find(p=>p.id===id);
   if(!p)return;
   audio.prepare();
@@ -527,12 +514,11 @@ function remove(id,focus){
     syncClock();attempt.chain=0;attempt.errors++;resumeClock();save();renderScore();
     updateMark(id,blocked);
     play('blocked',p);
-    flashScore('Salida bloqueada. −'+number(penalty('error',board.pieces.length))+' puntos.',-1);
+    say('Salida bloqueada.');
     return;
   }
   syncClock();
   launch(p);
-  const before=scoreNow();
   const now=performance.now();
   const gap=lastStroke===null?650:Math.max(100,now-lastStroke);
   const pause=gap<=1800?gap:1800+600*Math.log1p((gap-1800)/600);
@@ -553,16 +539,12 @@ function remove(id,focus){
     if(unlocked)$('unlocked').textContent='Nueva paleta disponible · '+unlocked[0];
     paint();
     play('win',p);updateChoices();
-    say('', 'Tablero despejado. '+number(scoreNow())+' puntos.');
+    say(number(scoreNow())+' puntos.');
     if(menu.open){closeMenu();pendingFocus=true;if(!flights.size)focusResult();}
   }
   else {
     play('move',p);
-    const gained=scoreNow()-before;
-    const factor=chainFactor(attempt.chain);
-    const changed=factor>chainFactor(attempt.chain-1);
-    flashScore(changed?'Serie de '+attempt.chain+' · ×'+factor:'',gained);
-    if(!changed)say('', 'Quedan '+active().length+' flechas. '+number(scoreNow())+' puntos.');
+    say($('remaining').textContent);
   }
 }
 const surface=$('board');
@@ -605,29 +587,48 @@ $('hint').addEventListener('click',()=>{
   const p=available(board,removed)[0];
   if(!p)return;
   if(attempt.hinted===p.id){
-    updateMark(p.id);say('Misma pista, sin costo adicional.');return;
+    updateMark(p.id);say(describe(p));return;
   }
   attempt.hinted=p.id;
   syncClock();attempt.chain=0;attempt.hints++;resumeClock();save();renderScore();updateMark(p.id);
-  flashScore('Pista: salida libre. −'+number(penalty('hint',board.pieces.length))+' puntos.',-1);
+  say(describe(p));
 });
 $('undo').addEventListener('click',()=>{
   if(!removed.length)return;
   clearFlights();
-  syncClock();const before=scoreNow();attempt.chain=0;attempt.factors.pop();attempt.undos++;attempt.finished=false;newRecord=false;resumeClock();
+  syncClock();attempt.chain=0;attempt.factors.pop();attempt.undos++;attempt.finished=false;newRecord=false;resumeClock();
   delete attempt.hinted;
   attempt.gaps.pop();lastStroke=null;
+  const fromResult=!!$('result-more').open;
   removed.pop();clearMark();save();render();play('undo');
-  flashScore('Flecha recuperada. −'+number(Math.max(0,before-scoreNow()))+' puntos.',-1);
+  if(fromResult)($('undo').disabled?$('reset'):$('undo')).focus({preventScroll:true});
+  say($('remaining').textContent);
+});
+function closeRestart(){
+  if($('restart-choice').hidden)return;
+  $('restart-choice').hidden=true;
+  $('actions').hidden=false;
+  resumeClock();
+}
+function cancelRestart(){
+  closeRestart();
+  $('reset').focus({preventScroll:true});
+}
+$('restart-no').addEventListener('click',cancelRestart);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('restart-choice').hidden)cancelRestart();
 });
 $('reset').addEventListener('click',()=>{
-  if(removed.length&&!attempt.finished){
-    syncClock();
-    const confirmed=window.confirm('¿Reiniciar el tablero? Se perderán las jugadas de esta partida.');
-    lastStroke=null;
-    if(!confirmed){resumeClock();return;}
-  }
-  clearFlights();clearTimeout(feedbackTimer);syncClock();removed=[];clearMark();
+  if(!removed.length||attempt.finished)return restart();
+  syncClock();lastStroke=null;
+  $('actions').hidden=true;
+  $('restart-choice').hidden=false;
+  $('restart-no').focus({preventScroll:true});
+});
+$('restart-yes').addEventListener('click',restart);
+function restart(){
+  closeRestart();
+  clearFlights();syncClock();removed=[];clearMark();
   const pre11=!board.layout&&(state.mode!=='forms'||names[state.formIndex]==='Órbitas');
   const replaceOld=(board.layout===11||board.layout===12||board.layout===13)&&state.mode!=='forms'&&playKey!=='classic-1';
   if(pre11||replaceOld){
@@ -635,8 +636,9 @@ $('reset').addEventListener('click',()=>{
   }
   state.attempts[playKey]=freshAttempt();setupAttempt();
   save();render();
-  say(intro());
-});
+  say('');
+  $('reset').focus({preventScroll:true});
+}
 $('sound').addEventListener('click',()=>{
   stopMusic();state.sound=!state.sound;applySettings();save();
   if(state.sound)play('preview');
@@ -650,7 +652,7 @@ $('volume').addEventListener('change',()=>{if(replayTimer===null)play('preview')
 $('form-choice').addEventListener('change',e=>{state.formIndex=Number(e.target.value);loadBoard();closeMenu();});
 $('remix').addEventListener('click',()=>{
   state.mixes[state.level]=mixTotal();
-  loadBoard('Nuevo tablero con '+state.level*3+' flechas.');closeMenu();
+  loadBoard();closeMenu();
 });
 $('mix').addEventListener('change',e=>{
   state.mixes[state.level]=Number(e.target.value);
@@ -663,7 +665,7 @@ function nextFree(adapt){
     state.freeCount=Math.min(MAX_PIECES,board.pieces.length+difficultyStep(attempt,board.pieces.length));
   state.mode='free';state.freeSeed++;state.freeRound++;
 }
-$('new-puzzle').addEventListener('click',()=>{nextFree(true);loadBoard('Nuevo laberinto.');closeMenu();});
+$('new-puzzle').addEventListener('click',()=>{nextFree(true);loadBoard();closeMenu();});
 for(const b of root.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>{if(state.mode!==b.dataset.mode){state.mode=b.dataset.mode;loadBoard();closeMenu();}});
 for(const [id,prop] of [['contrast','dark'],['large','large']])$(id).addEventListener('click',()=>{if(prop==='dark'&&state.palette===5){state.palette=0;state.dark=false;}else state[prop]=!state[prop];applySettings();save();});
 $('advance').addEventListener('click',()=>{

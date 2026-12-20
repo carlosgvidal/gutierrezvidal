@@ -6,7 +6,7 @@
   <meta name="author" content="Carlos Adolfo Gutiérrez Vidal">
   <meta name="description" content="FUGA: un rompecabezas de flechas y trayectorias.">
   <meta name="theme-color" content="#F6F4EE">
-  <meta name="fuga-version" content="16">
+  <meta name="fuga-version" content="17">
   <link rel="canonical" href="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <link rel="icon" href="../../../public/assets/favicon.ico" sizes="any">
   <meta property="og:title" content="FUGA · Carlos Adolfo Gutiérrez Vidal">
@@ -15,7 +15,7 @@
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
   <link rel="stylesheet" href="/src/css/site-v2.2.css">
-  <link rel="stylesheet" href="fuga/style.css?v=16">
+  <link rel="stylesheet" href="fuga/style.css?v=17">
   <style>
     html:has(body.fuga-site-page) { height:auto; overflow-x:hidden; overflow-y:auto; }
     html.menu-open:has(body.fuga-site-page) { overflow:hidden; }
@@ -39,9 +39,6 @@
       <button type="button" id="menu" aria-label="Opciones" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>
       </button>
-      <div class="fuga-scorebar" aria-label="Desempeño de la partida">
-        <div class="fuga-score-main"><span>Puntos</span><strong id="score">0</strong></div>
-      </div>
     </header>
 
     <section class="fuga-stage" aria-label="Tablero">
@@ -53,11 +50,9 @@
         </div>
       </div>
       <div id="win" class="fuga-win" hidden>
-        <strong>Tablero despejado.</strong>
         <div class="fuga-result"><b id="final-score">—</b></div>
-        <button type="button" id="listen">Escuchar composición</button>
         <button type="button" id="advance">Siguiente nivel →</button>
-        <button type="button" id="share">Compartir</button>
+        <button type="button" id="listen">Escuchar composición</button>
         <details id="result-more">
           <summary>Detalles de la partida</summary>
           <p id="result-detail"></p>
@@ -65,16 +60,23 @@
           <p id="result-record"></p>
           <p id="result-next" hidden></p>
           <p id="unlocked" hidden></p>
+          <button type="button" id="share">Compartir</button>
+          <p id="share-error" role="status" hidden>No se pudo crear la tarjeta.</p>
+          <div id="result-controls"></div>
         </details>
       </div>
     </section>
 
     <footer class="fuga-bottom">
-      <p class="fuga-status" id="status" role="status" aria-live="polite" aria-atomic="true">Retira las flechas con salida libre.</p>
-      <div class="fuga-actions" aria-label="Controles del juego">
+      <p class="sr-only" id="status" role="status" aria-atomic="true"></p>
+      <div id="actions" class="fuga-actions" aria-label="Controles del juego">
         <button type="button" id="hint"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4"/></svg>Pista</button>
         <button type="button" id="undo" disabled><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7"/></svg>Deshacer</button>
         <button type="button" id="reset"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg>Reiniciar</button>
+      </div>
+      <div class="fuga-actions" id="restart-choice" role="group" aria-label="Confirmar reinicio" hidden>
+        <button type="button" id="restart-yes">Sí, reiniciar</button>
+        <button type="button" id="restart-no">Cancelar</button>
       </div>
     </footer>
 
@@ -117,6 +119,7 @@
       <details class="fuga-records">
         <summary>Récords personales</summary>
         <dl class="fuga-record-list">
+          <dt>Partida actual</dt><dd id="score">0</dd>
           <dt>Mejor puntuación · <span id="record-group"></span></dt><dd id="record-best">—</dd>
           <dt>Menor tiempo</dt><dd id="record-time">—</dd>
           <dt>Partidas resueltas</dt><dd id="record-solved">0</dd>
@@ -153,7 +156,7 @@
     </dialog>
     <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
-  <script type="module" src="fuga/game-v13.mjs?v=16"></script>
+  <script type="module" src="fuga/game-v13.mjs?v=17"></script>
   <div data-site-footer></div>
   <script src="/src/js/site-shell-v2.1.js"></script>
 </body>
