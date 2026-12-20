@@ -14,9 +14,18 @@
   <meta property="og:url" content="https://www.gutierrezvidal.com/lab/fuga/lab/fuga.html">
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
+  <link rel="stylesheet" href="/src/css/site-v2.2.css">
   <link rel="stylesheet" href="fuga/style.css?v=10">
+  <style>
+    html:has(body.fuga-site-page) { height:auto; overflow-x:hidden; overflow-y:auto; }
+    html.menu-open:has(body.fuga-site-page) { overflow:hidden; }
+    body.fuga-site-page { height:auto; min-height:100dvh; overflow:visible; background:var(--paper,#FAF9F6); }
+    .fuga-site-page > .fuga { height:calc(100dvh - 80px); min-height:520px; }
+    @media (max-height:500px) and (orientation:landscape) { .fuga-site-page > .fuga { min-height:340px; } }
+  </style>
 </head>
-<body>
+<body class="fuga-site-page" data-root="/">
+  <div data-site-header></div>
   <main class="fuga" id="fuga" aria-labelledby="game-title">
     <header class="fuga-top">
       <div class="fuga-identity">
@@ -167,6 +176,8 @@
     <noscript><p>Activa JavaScript para jugar FUGA.</p></noscript>
   </main>
   <script type="module" src="fuga/game-v13.mjs"></script>
+  <div data-site-footer></div>
+  <script src="/src/js/site-shell-v2.1.js"></script>
 </body>
 </html>
 
