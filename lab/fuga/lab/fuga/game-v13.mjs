@@ -1,6 +1,6 @@
-import {releaseGraph,releases} from './weave.mjs?v=22';
+import {releaseGraph,releases} from './weave.mjs?v=23';
 import {touchTarget} from './touch.mjs';
-import {layout,profile} from './composition.mjs?v=22';
+import {layout,profile} from './composition.mjs?v=23';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,activePieces,DIRECTIONS,levelSize,initialCount} from './engine-v9.mjs?v=21';
@@ -350,13 +350,14 @@ function loadBoard(message,letRing=false){
   // Never reinterpret saved IDs on a different geometry.
   const preserve=Array.isArray(saved)&&saved.some(id=>id!==null);
   const keep=!prior?.layout&&preserve;
-  if(!preserve||prior?.layout===22){
+  if(!preserve||prior?.layout===22||prior?.layout===23){
+    const version=mode==='forms'||(preserve&&prior?.layout===22)?22:23;
     const count=mode==='classic'?levelSize(state.level):mode==='daily'?14:state.freeCount;
     const seed=mode==='classic'&&!mixNumber()?'level'+state.level:playKey;
-    board=mode==='forms'?form(state.formIndex,true):layout(count,seed,22);
-    board.layout=22;
+    board=mode==='forms'?form(state.formIndex,true):layout(count,seed,version);
+    board.layout=version;
     board.graph=releaseGraph(board);
-    if(prior?.layout!==22)state.attempts[playKey]=freshAttempt();
+    if(prior?.layout!==version)state.attempts[playKey]=freshAttempt();
   }else if(keep||mode==='forms'&&names[state.formIndex]!=='Órbitas'){
     board=mode==='classic'?classic(state.level):mode==='forms'?form(state.formIndex):
       mode==='daily'?variant(playKey,'Normal'):variant(playKey,state.difficulty,state.freeCount);
@@ -663,7 +664,7 @@ $('restart-yes').addEventListener('click',restart);
 function restart(){
   closeRestart();
   clearFlights();syncClock();removed=[];clearMark();
-  if(board.layout!==22){
+  if(board.layout!==(state.mode==='forms'?22:23)){
     save();loadBoard();return;
   }
   state.attempts[playKey]=freshAttempt();setupAttempt();

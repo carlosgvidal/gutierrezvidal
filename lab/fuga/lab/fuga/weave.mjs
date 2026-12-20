@@ -169,9 +169,86 @@ function orient(pieces,n,rng,family){
   const rank=depth*.32+forks*.9-forced*.85+bends*(family==='serie'?.06:.23)-4*Math.abs(starts-(2+pieces.length/16));
   return {rank,order};
 }
-export function fullLayout(count,seed,family){
+// Sweep from a corner. Each strip can turn into the adjacent side or
+// double back across the same field. Unequal runs move the focus off axis.
+function sweep(width,height,rng,turnRate){
+  const path=[];
+  let x=0,y=0,dx=1,dy=0,ux=0,uy=1;
+  while(width&&height){
+    for(let i=0;i<width;i++)path.push([x+i*dx,y+i*dy]);
+    x+=(width-1)*dx+ux;y+=(width-1)*dy+uy;
+    height--;
+    if(rng()<turnRate){
+      [width,height]=[height,width];
+      [dx,dy,ux,uy]=[ux,uy,-dx,-dy];
+    }else{dx=-dx;dy=-dy;}
+  }
+  return path;
+}
+
+// Unequal fields share a boundary. Cross it by exchanging adjacent
+// tails before testing the exit dependencies of the entire board.
+function offset(n,count,family,rng){
+  const fields=[[0,0,n,n]];
+  const parts=n<9?2:n<14?3:3+Math.floor(rng()*3);
+  const swap=rng()<.5,flip=rng()<.5,mirror=rng()<.5;
+  while(fields.length<parts){
+    fields.sort((a,b)=>b[2]*b[3]-a[2]*a[3]);
+    const [x,y,w,h]=fields[0],wide=w>=h;
+    const side=Math.max(w,h);
+    if(side<6)break;
+    const span=Math.max(3,Math.floor(side*(.26+.18*rng())));
+    const cut=rng()<.5?span:side-span;
+    fields.shift();
+    if(wide)fields.push([x,y,cut,h],[x+cut,y,w-cut,h]);
+    else fields.push([x,y,w,cut],[x,y+cut,w,h-cut]);
+  }
+  const sizes=fields.map(([, ,w,h])=>w*h);
+  const allot=fields.map(()=>1);
+  for(let i=fields.length;i<count;i++){
+    let k=0;
+    for(let j=1;j<fields.length;j++)if(sizes[j]/allot[j]>sizes[k]/allot[k])k=j;
+    allot[k]++;
+  }
+  const rate={serie:.09,direccion:.25,fractura:.48,deriva:.64,inscripcion:.85,suspension:.4}[family];
+  return fields.flatMap(([x,y,w,h],i)=>{
+    const vertical=i%2===0;
+    const lane=sweep(vertical?h:w,vertical?w:h,rng,i===1?1-rate:rate);
+    const path=lane.map(([a,b])=>{
+      const u=x+(vertical?b:a),v=y+(vertical?a:b);
+      const l=flip?n-1-u:u,r=mirror?n-1-v:v;
+      return swap?[r,l]:[l,r];
+    });
+    const lengths=Array(allot[i]).fill(3);
+    let spare=path.length-3*lengths.length;
+    if(!i){
+      const extra=Math.min(8,spare);
+      lengths[0]+=extra;spare-=extra;
+    }
+    while(spare-->0)lengths[Math.floor(rng()*lengths.length)]++;
+    let start=0;
+    return lengths.map(size=>{
+      const cells=path.slice(start,start+size);
+      start+=size;
+      return {cells};
+    });
+  });
+}
+
+// Count segments tangent to the nested square frames of the entire board.
+// Penalize long runs around the same center, not local arcs or spirals.
+function frameShare(pieces,n){
+  let aligned=0,total=0;
+  const ring=([x,y])=>Math.min(x,y,n-1-x,n-1-y);
+  for(const {cells} of pieces)for(let i=1;i<cells.length;i++){
+    if(ring(cells[i])===ring(cells[i-1]))aligned++;
+    total++;
+  }
+  return aligned/total;
+}
+export function fullLayout(count,seed,family,version=22){
   if(seed==='level1'){
-    const cells=strand(6,true,random(seed),0);
+    const cells=version===22?strand(6,true,random(seed),0):sweep(6,6,random(seed),.48);
     const pieces=[cells.slice(11,23),cells.slice(0,11),cells.slice(23)].map((part,i)=>({
       id:i+1,cells:part.reverse(),radius:60
     }));
@@ -182,14 +259,20 @@ export function fullLayout(count,seed,family){
   const trials=count>150?8:24;
   for(let j=0;j<trials;j++){
     const rng=random(seed+'/weave/'+j);
+    const varied=version>=23&&j>0;
+    const field=varied&&j%3!==0;
     const spiral=rng()<style.spiral;
-    const path=strand(n,spiral,rng,j?Math.round(style.turns*n*n):0);
-    const diagonal=j%2===1&&['fractura','direccion'].includes(family)&&fault(n,count,rng,family==='fractura');
-    const pieces=diagonal||cut(path,count,family,rng);
-    if(j)weave(pieces,n,rng,style.fold);
+    const path=field?null:strand(n,spiral,rng,j?Math.round(style.turns*n*n):0);
+    const diagonal=!field&&j%2===1&&['fractura','direccion'].includes(family)&&fault(n,count,rng,family==='fractura');
+    const pieces=field?offset(n,count,family,rng):diagonal||cut(path,count,family,rng);
+    if(j&&(!field||j%3===2))weave(pieces,n,rng,field?Math.min(style.fold+.18,10/count):style.fold);
     if(!pieces.some(p=>p.cells.length>=10))continue;
     const result=orient(pieces,n,rng,family);
     if(result&&diagonal)result.rank+=count*.48;
+    if(result&&version>=23){
+      result.rank-=count*1.4*Math.max(0,frameShare(pieces,n)-.49);
+      if(field)result.rank+=.53*count;
+    }
     if(!result||best&&best.rank>=result.rank)continue;
     result.order.forEach((p,i)=>{p.id=i+1;p.radius=style.radius;});
     best={n,pieces:result.order,family,rank:result.rank};

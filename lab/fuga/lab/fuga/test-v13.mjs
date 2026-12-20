@@ -186,3 +186,27 @@ assert.equal(responses[1].notes.filter(n=>n.role==='answer').length,1);
 assert.equal(responses[3].notes.filter(n=>n.role==='answer').length,3);
 assert.notEqual(responses[0].notes[0].timbre,responses[3].notes[0].timbre);
 console.log('Full coverage, independent solutions, release graph, 9.5 s pause and branching harmony OK');
+
+// Compare undirected segments after half a turn, ignoring arrowhead direction.
+function halfTurnOverlap({n,pieces}){
+  const edges=new Set();
+  const key=(a,b)=>Math.min(a,b)+','+Math.max(a,b);
+  for(const {cells} of pieces){
+    const ids=cells.map(([x,y])=>x+n*y);
+    for(let i=1;i<ids.length;i++)edges.add(key(ids[i-1],ids[i]));
+  }
+  let matches=0;
+  for(const edge of edges){
+    const [a,b]=edge.split(',').map(Number);
+    if(edges.has(key(n*n-1-a,n*n-1-b)))matches++;
+  }
+  return matches/edges.size;
+}
+for(const start of [1,11,21]){
+  let oldSum=0,newSum=0;
+  for(let level=start;level<start+10;level++){
+    oldSum+=halfTurnOverlap(layout(level*3,'level'+level,22));
+    newSum+=halfTurnOverlap(layout(level*3,'level'+level,23));
+  }
+  assert.ok(newSum/10<oldSum/10-.15,'Asymmetry from level '+start);
+}
