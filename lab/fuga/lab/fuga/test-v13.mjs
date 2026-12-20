@@ -1,5 +1,5 @@
 import {layout} from './composition.mjs';import {choices,arcPath} from './remix.mjs';
-import {direction} from './engine-v9.mjs';
+import {direction,ray,DIRECTIONS} from './engine-v9.mjs';
 import assert from 'node:assert/strict';
 function check(count,seed){
   const b=layout(count,seed),seen=new Set(),done=[];
@@ -18,6 +18,7 @@ function check(count,seed){
       assert.ok(arcPath(p).length>64);
     }
   }
+  assert.equal(seen.size,b.n*b.n,seed);
   while(done.length<count){
     const p=choices(b,done)[0];
     assert.ok(p,seed);
@@ -136,3 +137,52 @@ for(const family of families){
   }
 }
 console.log('Instrument exchanges, stereo placement and reversed endings OK');
+
+
+import {form,names} from './forms.mjs';
+import {releaseGraph,releases} from './weave.mjs';
+function verify(board){
+  const graph=releaseGraph(board),cells=new Map();
+  for(const p of board.pieces){
+    for(const [i,c] of p.cells.entries()){
+      if(i)assert.equal(Math.abs(c[0]-p.cells[i-1][0])+Math.abs(c[1]-p.cells[i-1][1]),1);
+      assert.ok(c.every(k=>k>=0&&k<board.n));
+      assert.ok(!cells.has(String(c)));
+      cells.set(String(c),p.id);
+    }
+  }
+  assert.equal(cells.size,board.n**2);
+  const blockers=board.pieces.map(p=>new Set(ray(p,board.n).map(c=>cells.get(String(c)))));
+  for(const reverse of [false,true]){
+    const done=[],unlocked=[];
+    const legal=()=>board.pieces.filter(p=>!done.includes(p.id)&&[...blockers[p.id-1]].every(id=>done.includes(id)));
+    let free=legal();
+    while(done.length<board.pieces.length){
+      assert.ok(free.length);
+      const prior=free;
+      done.push(free.at(reverse?-1:0).id);
+      free=legal();
+      unlocked.push(free.filter(p=>!prior.includes(p)).map(p=>p.id));
+    }
+    assert.deepEqual(releases(graph,done),unlocked);
+    const gestures=board.pieces.map(p=>({...profile('test',board),id:p.id,size:board.n,
+      x:p.cells.at(-1)[0],y:p.cells.at(-1)[1],turns:[1,-1],length:p.cells.length,orientation:DIRECTIONS.indexOf(direction(p))}));
+    const path=done.map((id,i)=>({...gestures[id-1],gap:i===2?9500:350,opened:unlocked[i].map(n=>gestures[n-1])}));
+    const music=compose(path,path.length);
+    assert.equal(music[2].gap,9500);
+    assert.deepEqual(compose(path.slice(0,3),path.length),music.slice(0,3));
+    for(const {notes} of music){
+      assert.equal(notes[0].at,0);
+      for(const n of notes)assert.ok(Number.isFinite(n.midi+n.amp+n.at+n.decay+n.pan)&&n.amp>0);
+    }
+  }
+}
+for(const i of names.keys())verify(form(i,true));
+for(let i=1;i<=30;i++)verify(layout(i*3,'level'+i));
+for(const n of [120,180,300])verify(layout(n,'level'+n/3));
+const subject={...gestures[0],id:1,turns:[1,-1],gap:650};
+const responses=[0,1,2,3].map(count=>compose([{...subject,opened:gestures.slice(1,1+count)}],10)[0]);
+assert.equal(responses[1].notes.filter(n=>n.role==='answer').length,1);
+assert.equal(responses[3].notes.filter(n=>n.role==='answer').length,3);
+assert.notEqual(responses[0].notes[0].timbre,responses[3].notes[0].timbre);
+console.log('Full coverage, independent solutions, release graph, 9.5 s pause and branching harmony OK');

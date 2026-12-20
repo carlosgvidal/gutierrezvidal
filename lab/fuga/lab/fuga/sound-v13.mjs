@@ -182,13 +182,90 @@ function dialogue(notes,s,motif,index,history,final){
   return pan;
 }
 
+// The new board supplies the exact arrows freed by each gesture. The
+// melodic subject follows the path, the answer follows its consequences.
+const exchange={
+  direccion:['felt','pluck','reed'],serie:['tine','vibra','pluck'],
+  deriva:['vibra','bow','felt'],inscripcion:['bow','reed','choir'],
+  fractura:['metal','bar','tine'],suspension:['field','phase','vibra']
+};
+function degreeOf(s){
+  return Math.round((s.x-2*s.y)*4/Math.max(1,s.size-1))+2+[0,-1,1,2][s.orientation];
+}
+function register(midi,low){
+  return low+((midi-low)%24+24)%24;
+}
+function articulate(notes,s,history,parent,final){
+  const {family,opened,center,degree,turns=[],length,gap,density}=s;
+  const colors=exchange[family],partsForBoard=parts[family];
+  const tonic=52+s.keyShift+voices[family].shift;
+  const step=clamp(gap/5000,.064,.18)*s.pace;
+  const subject=notes[0],section=density>.68?0:density>.32?1:2;
+  const color=colors[(section+(turns.length?1:0)+(opened.length>=2?1:0))%3];
+  if(final)return;
+  // Longer lines read their corners as signed intervals instead of
+  // transposing an identical arpeggio at every move.
+  const line=notes.filter(n=>!n.role);
+  let d=degree+center;
+  for(const [i,n] of line.entries()){
+    n.timbre=color;
+    if(i&&turns.length){
+      d+=turns[(i-1)%turns.length]*(i%2?2:1);
+      n.midi=register(tonic+pitch(d),43);
+    }
+    n.amp*=opened.length?1:.88;
+  }
+  // A short move without a release needs no ornamental response.
+  if(!opened.length){
+    if(length<5){
+      for(let i=notes.length-1;i>0;i--)if(notes[i].role!=='continuity')notes.splice(i,1);
+    }
+    return;
+  }
+  // Spread the chord across the positions of the released heads.
+  const voicesOut=Math.min(3,opened.length);
+  const used=new Set([subject.midi]);
+  const reply=[];
+  for(let k=0;k<voicesOut;k++){
+    const q=opened[k];
+    const low=voicesOut===1?50:[36,48,59][k];
+    let midi=register(tonic+pitch(center+degreeOf(q)),low);
+    if(used.has(midi)){
+      const alternatives=[midi+12,midi-12,midi+7,midi-5];
+      midi=alternatives.find(n=>n>=33&&n<=85&&!used.has(n))??midi;
+    }
+    used.add(midi);
+    reply.push({role:'answer',midi,
+      timbre:voicesOut===1?partsForBoard.answer:k===0?partsForBoard.bed:colors[(k+section)%3],
+      at:step*(voicesOut===1?1.6:1+k*.46),
+      pan:.32*(2*q.x/(q.size-1)-1),amp:voicesOut===1?.077:.058,
+      decay:voicesOut===1?.58:k===0?1.24:.76});
+  }
+  // Replace ornamental attacks instead of piling chords on top of them.
+  for(let i=notes.length-1;i>0;i--){
+    if(notes[i].role==='answer'||notes[i].role==='breath'||
+       (voicesOut>1&&['continuity','bass'].includes(notes[i].role)))notes.splice(i,1);
+  }
+  notes.push(...reply);
+  // Recall the gesture that opened this path.
+  if(parent&&history.length&&gap>300){
+    const motif=history[Math.max(0,history.length-2)];
+    notes.push({role:'echo',midi:register(parent.midi,45),timbre:parent.timbre,
+      at:step*2.65,decay:.49,pan:-parent.pan,amp:.042*rise(gap,300,600)});
+    if(voicesOut===1&&motif!==parent&&length>=7)
+      notes.push({role:'echo',midi:register(motif.midi,48),timbre:motif.timbre,
+        at:step*3.55,decay:.42,pan:-motif.pan,amp:.034*rise(gap,300,600)});
+  }
+}
+
 export function compose(strokes,total){
+  const unlockedBy=new Map();
   const history=[];
   const period=10+Math.round((strokes[0]?.space||0)*5);
   let center=0,previous,first,motif,origin=0;
   return strokes.map((s,i)=>{
     const density=(total-i)/total;
-    const degree=Math.round((s.x-2*s.y)*4/Math.max(1,s.size-1))+2+[0,-1,1,2][s.orientation];
+    const degree=degreeOf(s);
     // State depends only on the played prefix. The second pass inverts the
     // answer, then the next gesture supplies a new subject.
     if(!motif||i-origin===2*motif.unit){
@@ -208,12 +285,19 @@ export function compose(strokes,total){
       sum+=w*Math.min(1100,strokes[j].gap??650);
       weight+=w;
     }
-    const context={...s,gap:weight?sum/weight:s.gap,turn:i,degree,center,density,previous,first};
+    const parent=unlockedBy.get(s.id);
+    if(s.opened?.length>=2&&i+1<total){
+      const shift=Math.sign(degreeOf(s.opened[0])-degree)||1;
+      center=clamp(center+shift,-2,3);
+    }
+    const context={keyShift:0,pace:1,...s,gap:weight?sum/weight:s.gap,turn:i,degree,center,density,previous,first};
     const notes=score(i+1===total?'win':'move',context);
     arrange(notes,context,motif,index,total);
+    if(s.opened)articulate(notes,context,history,parent,i+1===total);
     const pan=dialogue(notes,context,motif,index,history,i+1===total);
     previous={degree,scaleDegree:degree+center,midi:notes[0].midi,timbre:notes[0].timbre,pan};
     history.push(previous);
+    for(const q of s.opened||[])unlockedBy.set(q.id,previous);
     first??=previous;
 
     return {gap:s.gap,notes:counterpoint(notes,context,history.slice(0,5),period,i+1===total)};

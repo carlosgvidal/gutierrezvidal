@@ -63,8 +63,10 @@ assert.deepEqual(gaps(),[]);
 tap(1);
 assert.deepEqual(gaps(),[]);
 tones.length=0;
-tap(2);now+=310;tap(1);now+=600;tap(3);
-assert.deepEqual(gaps(),[650,310,600]);
+tap(2);now+=310;tap(1);
+$('menu').events.click();now+=9000;$('close-menu').events.click();
+now+=7600;tap(3);
+assert.deepEqual(gaps(),[650,310,7600]);
 assert.equal(flights(),3);assert.equal($('win').hidden,true);
 assert.equal(state().totals.solved,1);
 run();assert.equal($('win').hidden,false);assert.equal(flights(),0);
@@ -79,7 +81,7 @@ let scheduled;
 globalThis.setTimeout=(fn,delay)=>scheduled={fn,delay};
 $('listen').events.click();
 assert.equal($('listen-label').textContent,'Detener');assert.equal($('listen').attrs['aria-pressed'],'true');
-for(const delay of [310,600]){
+for(const delay of [310,7600]){
   assert.equal(scheduled.delay,delay);
   now+=delay;scheduled.fn();
 }
@@ -143,8 +145,8 @@ for(let i=0;i<2;i++){
   assert.deepEqual(state().plays['classic-6'],done);
   now+=5300;
 }
-assert.ok(current().gaps[1]>1800&&current().gaps[1]<4200);
-console.log('Finger movement, successful taps and compressed pauses OK');
+assert.equal(current().gaps[1],5300);
+console.log('Finger movement, successful taps and performed pauses OK');
 
 // The primary action keeps its label even at the end of a sequence.
 const checkNext=()=>assert.equal($('advance').textContent,'Siguiente');
@@ -224,3 +226,17 @@ for(const [errors,expected] of [[20,61],[1,63],[0,65]]){
   assert.deepEqual(state().plays['classic-22'],[first22]);
 }
 console.log('Levels 20–22, partial save, free 60 → 61/63/65 and reload OK');
+
+// A saved v16 board must retain its paths; a fresh attempt uses the new tiling.
+const resume=state(),oldBoard=layout(18,'level6',16);
+const savedIds=[choices(oldBoard,[])[0].id];
+resume.mode='classic';resume.level=6;resume.plays['classic-6']=savedIds;
+resume.attempts['classic-6']={layout:16,gaps:[650]};
+db['gv-fuga-v9']=JSON.stringify(resume);
+await import('./game-v13.mjs?legacy16');
+assert.deepEqual(state().plays['classic-6'],savedIds);
+assert.equal(current().layout,16);
+$('reset').events.click();$('restart-yes').events.click();
+assert.equal(current().layout,22);
+assert.equal($('remaining').textContent,'18 flechas');
+console.log('Saved geometry and full restart OK');

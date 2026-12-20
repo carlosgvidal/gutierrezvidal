@@ -1,3 +1,4 @@
+import {fullLayout} from './weave.mjs?v=22';
 import {direction,DIRECTIONS,ray} from './engine-v9.mjs';
 import {layout as legacyLayout,random,trace,depth,key,pick,along,tau} from './remix.mjs?v=13';
 
@@ -174,7 +175,8 @@ function build(n,count,seed,family,version){
     (drift?curves.length*2:0)+(serial?pieces.filter(p=>p.bar).length:0);
   return {n,pieces,rank,reserved,grid,curves,stages};
 }
-export function layout(count,seed,version=16){
+export function layout(count,seed,version=22){
+  if(version===22)return fullLayout(count,seed,familyOf(seed));
   const family=familyOf(seed),rng=random(seed+'/tails');
   let best=null;
   const area={deriva:5.2,inscripcion:5.1,serie:5.2,direccion:4.6,fractura:5.6,suspension:6.9}[family];

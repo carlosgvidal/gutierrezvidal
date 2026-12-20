@@ -1,10 +1,11 @@
+import {releaseGraph,releases} from './weave.mjs?v=22';
 import {touchTarget} from './touch.mjs';
-import {layout,profile} from './composition.mjs?v=21';
+import {layout,profile} from './composition.mjs?v=22';
 import {layout as layout12,arcPath,blocked as obstruction,choices as available} from './remix.mjs?v=13';
 import {layout as oldLayout} from './layouts.mjs';
 import {classic,variant,direction,activePieces,DIRECTIONS,levelSize,initialCount} from './engine-v9.mjs?v=21';
-import {createSound,compose} from './sound-v13.mjs?v=20';
-import {names,form} from './forms.mjs';
+import {createSound,compose} from './sound-v13.mjs?v=22';
+import {names,form} from './forms.mjs?v=22';
 import {freshAttempt,points,difficultyStep,registerResult,formatTime,credit} from './score-v10.mjs';
 const $=id=>document.getElementById(id);
 const root=$('fuga'), cells=$('cells'), art=$('art'), status=$('status'), list=$('piece-list');
@@ -181,9 +182,9 @@ function setupAttempt(){
   if(!Array.isArray(attempt.factors)||attempt.factors.length!==removed.length){
     attempt.factors=removed.map(()=>1);attempt.chain=0;
   }
-  lastStroke=null;
+  lastStroke=null;pausedAt=null;
   const gaps=attempt.gaps;
-  attempt.gaps=removed.map((_,i)=>Number.isFinite(gaps?.[i])?Math.max(100,Math.min(4200,gaps[i])):650);
+  attempt.gaps=removed.map((_,i)=>Number.isFinite(gaps?.[i])?Math.max(0,gaps[i]):650);
   attempt.finished=active().length===0;
   // Only a newly completed attempt may update records.
   state.attempts[playKey]=attempt;
@@ -205,9 +206,9 @@ function say(accessible){
   status.textContent=accessible;
   $('list-status').textContent=accessible;
 }
-function closeMenu(){if(menu.open){menu.close();resumeClock();}}
-menu.addEventListener('close',resumeClock);
-$('menu').addEventListener('click',()=>{closeRestart();syncClock();lastStroke=null;save();menu.showModal();});
+function closeMenu(){if(menu.open){menu.close();resumeClock();resumePhrase();}}
+menu.addEventListener('close',()=>{resumeClock();resumePhrase();});
+$('menu').addEventListener('click',()=>{closeRestart();syncClock();pausePhrase();save();menu.showModal();});
 $('close-menu').addEventListener('click',closeMenu);
 menu.addEventListener('click',e=>{
   if(e.target!==menu)return;
@@ -227,7 +228,15 @@ function context(p){
   const [x,y]=p?.cells.at(-1)||[0,0];
   return {...board?.profile,x,y,curve:!!p?.curve,length:p?trajectory(p).length/64+1:2,chain:attempt?.chain||0,turn:removed.length,level:state.mode==='classic'?state.level:state.mode==='free'?state.freeRound:12,orientation:DIRECTIONS.indexOf(d),bends};
 }
-let lastStroke=null,replayTimer=null;
+let lastStroke=null,replayTimer=null,pausedAt=null;
+function pausePhrase(){
+  if(lastStroke!==null&&pausedAt===null)pausedAt=performance.now();
+}
+function resumePhrase(){
+  if(document.hidden||menu.open||!$('restart-choice').hidden)return;
+  if(pausedAt!==null&&lastStroke!==null)lastStroke+=performance.now()-pausedAt;
+  pausedAt=null;
+}
 const listen=$('listen');
 function refreshListen(){
   listen.setAttribute('aria-pressed',String(replayTimer!==null));
@@ -243,10 +252,15 @@ function stopMusic(){
   refreshListen();
 }
 function music(){
-  const pieces=new Map(board.pieces.map(p=>[p.id,p]));
-  return compose(removed.map((id,i)=>({
-    ...context(pieces.get(id)),size:board.n,gap:attempt.gaps[i]
-  })),pieces.size);
+  const opened=board.graph?releases(board.graph,removed):null;
+  let cleared=0;
+  return compose(removed.map((id,i)=>{
+    const gesture=board.gestures[id-1];
+    const space=opened?cleared/(board.n*board.n):gesture.space;
+    cleared+=board.pieces[id-1].cells.length;
+    return {...gesture,space,gap:attempt.gaps[i],
+      opened:opened?.[i].map(next=>board.gestures[next-1])};
+  }),board.pieces.length);
 }
 function play(event,p){
   if(event==='win'||event==='move')audio.play(music().at(-1).notes);
@@ -333,9 +347,17 @@ function loadBoard(message,letRing=false){
     mode==='daily'?'daily-'+dateKey():'free-'+state.difficulty+'-'+state.freeSeed;
   let saved=state.plays[playKey];removed=[];
   const prior=state.attempts[playKey];
-  const partial=Array.isArray(saved)&&saved.length&&!prior?.finished;
-  const keep=!prior?.layout&&partial;
-  if(keep||mode==='forms'&&names[state.formIndex]!=='Órbitas'){
+  // Never reinterpret saved IDs on a different geometry.
+  const preserve=Array.isArray(saved)&&saved.some(id=>id!==null);
+  const keep=!prior?.layout&&preserve;
+  if(!preserve||prior?.layout===22){
+    const count=mode==='classic'?levelSize(state.level):mode==='daily'?14:state.freeCount;
+    const seed=mode==='classic'&&!mixNumber()?'level'+state.level:playKey;
+    board=mode==='forms'?form(state.formIndex,true):layout(count,seed,22);
+    board.layout=22;
+    board.graph=releaseGraph(board);
+    if(prior?.layout!==22)state.attempts[playKey]=freshAttempt();
+  }else if(keep||mode==='forms'&&names[state.formIndex]!=='Órbitas'){
     board=mode==='classic'?classic(state.level):mode==='forms'?form(state.formIndex):
       mode==='daily'?variant(playKey,'Normal'):variant(playKey,state.difficulty,state.freeCount);
     if(keep)message='Partida guardada.';
@@ -344,8 +366,8 @@ function loadBoard(message,letRing=false){
     const circle=mode==='classic'?state.level===1||state.level%2===0:
       mode==='free'?state.freeRound%2===1:mode==='forms'||new Date().getDate()%2===1;
     const seed=mode==='classic'&&!mixNumber()?'level'+state.level:playKey;
-    const resume11=prior?.layout===11&&partial;
-    const resume12=prior?.layout===12&&partial;
+    const resume11=prior?.layout===11;
+    const resume12=prior?.layout===12;
     if(resume11||mode==='forms'||seed==='level1'){
       board=oldLayout(count,seed,circle);board.layout=11;
     }else if(resume12){
@@ -370,6 +392,15 @@ function loadBoard(message,letRing=false){
     }
   }
   board.profile=profile(playKey,board);
+  for(const p of board.pieces)p.geometry=trajectory(p);
+  board.gestures=board.pieces.map(p=>({
+    ...context(p),id:p.id,size:board.n,
+    turns:p.cells.slice(2).flatMap(([x,y],i)=>{
+      const [a,b]=p.cells[i],[u,v]=p.cells[i+1];
+      const cross=(u-a)*(y-v)-(v-b)*(x-u);
+      return cross?[cross]:[];
+    })
+  }));
   clearMark();setupAttempt();
   updateChoices();render();
   say(message||'');
@@ -383,8 +414,10 @@ function renderArt(){
 // Each bend replaces two radii of the grid path with a quarter circle.
 // A single moving dash follows this exact geometry all the way to the edge.
 function trajectory(p){
+  if(p.geometry)return p.geometry;
   if(p.curve)return arcPath(p);
-  const pts=p.cells.map(point),radius=17;
+  const pts=p.cells.map(point);
+  const corner=i=>i>0&&i<pts.length-1&&pts[i-1][0]!==pts[i+1][0]&&pts[i-1][1]!==pts[i+1][1];
   let path='M'+pts[0].join(' '),length=64*(pts.length-1);
   for(let i=1;i<pts.length-1;i++){
     const [x,y]=pts[i],prev=pts[i-1],next=pts[i+1];
@@ -392,6 +425,9 @@ function trajectory(p){
     const bx=(next[0]-x)/64,by=(next[1]-y)/64;
     const cross=ax*by-ay*bx;
     if(!cross)continue;
+    // Consecutive bends share one grid step. Longer arms can curve
+    // through almost a full cell without leaving the touch corridor.
+    const radius=Math.min(p.radius??17,corner(i-1)||corner(i+1)?32:60);
     path+=' L'+(x-radius*ax)+' '+(y-radius*ay)+
       ' A'+radius+' '+radius+' 0 0 '+(cross>0?1:0)+' '+(x+radius*bx)+' '+(y+radius*by);
     length-=radius*(2-Math.PI/2);
@@ -519,9 +555,8 @@ function remove(id,focus){
   syncClock();
   launch(p);
   const now=performance.now();
-  const gap=lastStroke===null?650:Math.max(100,now-lastStroke);
-  const pause=gap<=1800?gap:1800+600*Math.log1p((gap-1800)/600);
-  attempt.gaps.push(Math.min(4200,Math.round(pause)));
+  const gap=lastStroke===null?650:Math.max(0,now-lastStroke);
+  attempt.gaps.push(Math.round(gap));
   lastStroke=now;
   delete attempt.hinted;
   credit(attempt);attempt.v10=true;removed.push(id);clearMark();
@@ -607,7 +642,7 @@ function closeRestart(){
   if($('restart-choice').hidden)return;
   $('restart-choice').hidden=true;
   $('actions').hidden=false;
-  resumeClock();
+  resumeClock();resumePhrase();
 }
 function cancelRestart(){
   closeRestart();
@@ -619,7 +654,7 @@ document.addEventListener('keydown',e=>{
 });
 $('reset').addEventListener('click',()=>{
   if(!removed.length||attempt.finished)return restart();
-  syncClock();lastStroke=null;
+  syncClock();pausePhrase();
   $('actions').hidden=true;
   $('restart-choice').hidden=false;
   $('restart-no').focus({preventScroll:true});
@@ -628,9 +663,7 @@ $('restart-yes').addEventListener('click',restart);
 function restart(){
   closeRestart();
   clearFlights();syncClock();removed=[];clearMark();
-  const pre11=!board.layout&&(state.mode!=='forms'||names[state.formIndex]==='Órbitas');
-  const replaceOld=(board.layout===11||board.layout===12||board.layout===13)&&state.mode!=='forms'&&playKey!=='classic-1';
-  if(pre11||replaceOld){
+  if(board.layout!==22){
     save();loadBoard();return;
   }
   state.attempts[playKey]=freshAttempt();setupAttempt();
@@ -681,7 +714,7 @@ applySettings();loadBoard();
 // The clock is monotonic while visible. Save regularly and on leaving so
 // reloading, changing modes or hiding the tab cannot erase elapsed play.
 setInterval(()=>{if(clockStart!==null){checkpoint();renderScore();}},500);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){stopMusic();lastStroke=null;}checkpoint();renderScore();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopMusic();pausePhrase();}else resumePhrase();checkpoint();renderScore();});
 window.addEventListener('pagehide',()=>{stopMusic();lastStroke=null;syncClock();save();});
 window.addEventListener('pageshow',()=>resumeClock());
 
