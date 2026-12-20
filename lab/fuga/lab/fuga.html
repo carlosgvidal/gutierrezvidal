@@ -15,7 +15,7 @@
   <meta property="og:type" content="website">
   <title>FUGA · Carlos Adolfo Gutiérrez Vidal</title>
   <link rel="stylesheet" href="../../../src/css/site-v2.2.css">
-  <link rel="stylesheet" href="fuga/style.css?v=14">
+  <link rel="stylesheet" href="fuga/style.css?v=15">
 </head>
 <body class="fuga-page" data-root="../../../">
   <div data-site-header></div>
@@ -101,6 +101,7 @@
         <button type="button" id="new-puzzle">Nuevo laberinto</button>
       </div>
       <div class="fuga-audio">
+        <button type="button" id="contemplative" aria-pressed="false">Modo contemplativo</button>
         <button type="button" id="sound" aria-pressed="true">Sonido</button>
         <label for="volume">Volumen <output id="volume-label" for="volume">90%</output></label>
         <input type="range" min="0" max="100" step="5" value="90" id="volume">
@@ -166,6 +167,24 @@
   </main>
   <script src="../../../src/js/site-shell-v2.1.js"></script>
   <script type="module" src="fuga/game-v13.mjs"></script>
+<script>
+  (() => {
+    const root = document.getElementById('fuga');
+    const button = document.getElementById('contemplative');
+    let active = false;
+    try { active = localStorage.getItem('fuga-contemplative') === 'true'; } catch {}
+    function apply() {
+      root.classList.toggle('is-contemplative', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    button.addEventListener('click', () => {
+      active = !active;
+      apply();
+      try { localStorage.setItem('fuga-contemplative', String(active)); } catch {}
+    });
+    apply();
+  })();
+  </script>
 </body>
 </html>
 
