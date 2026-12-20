@@ -203,3 +203,4 @@ export function layout(count,seed,circular=true){
   for(const p of pieces)p.stops=trace(n,p,grid,curves);
   return {n,pieces};
 }
+export {random,trace,depth,key,pick,along,tau};
