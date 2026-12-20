@@ -63,3 +63,30 @@ assert.notDeepEqual(piece[2],compose([gestures[1],gestures[0],...gestures.slice(
 assert.notEqual(piece[1].notes[1].at,compose([gestures[0],{...gestures[1],gap:1050}],4)[1].notes[1].at);
 assert.deepEqual(piece,compose(JSON.parse(JSON.stringify(gestures)),4));
 console.log('Motif, timing, order, return and reconstruction OK');
+
+import {renderTone} from './sound-v13.mjs';
+const instruments=new Map();
+for(const family of families){
+  const strokes=Array.from({length:18},(_,i)=>({
+    family,x:i%8,y:4,orientation:i%4,length:12,gap:500,space:.5,size:12
+  }));
+  const line=compose(strokes,18);
+  const answers=i=>line[i].notes.filter(n=>n.role==='answer');
+  assert.ok(answers(0).length);
+  assert.equal(answers(3).length,0);
+  assert.equal(answers(0)[0].at,answers(4)[0].at);
+  assert.notEqual(answers(0)[0].midi,answers(4)[0].midi);
+  assert.deepEqual(compose(strokes.slice(0,10),18),line.slice(0,10));
+  for(const {notes} of line){
+    assert.equal(notes[0].at,0);
+    for(const n of notes)instruments.set(n.timbre,n);
+  }
+}
+assert.equal(instruments.size,15);
+for(const note of instruments.values()){
+  const samples=renderTone(note);
+  assert.ok(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
+  assert.ok(samples.some(v=>Math.abs(v)>.5));
+  assert.deepEqual(renderTone(note),samples);
+}
+console.log('15 instruments, deterministic audio, rests and inverted responses OK');

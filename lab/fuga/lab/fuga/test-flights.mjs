@@ -33,7 +33,8 @@ globalThis.AudioContext=class {
   state='running';currentTime=0;
   createGain(){return {gain:param(),connect(){}};}
   createDynamicsCompressor(){return {threshold:{},knee:{},ratio:{},attack:{},release:{},connect(){}};}
-  createOscillator(){return {frequency:{},connect(){},start(t){tones.push([this.frequency.value,t]);},stop(){}};}
+  createBuffer(_,count){const data=new Float32Array(count);return {getChannelData:()=>data};}
+  createBufferSource(){return {connect(){},start(t){const data=this.buffer.getChannelData(0);tones.push([data.reduce((sum,v)=>sum+v*v,0),t]);},stop(){}};}
 };
 await import('./game-v13.mjs');
 const state=()=>JSON.parse(db['gv-fuga-v9']);

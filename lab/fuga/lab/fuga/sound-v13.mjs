@@ -9,6 +9,14 @@ const voices={
 };
 // EVA 13.2, DMMS material spectra: frequency ratio, level, relative duration.
 const materials={
+  pluck:[[1,.76,1.20],[2,.39,.75],[3,.23,.52],[4,.14,.36],[5,.10,.24],[6,.055,.18]],
+  organ:[[1,.65,1.15],[2,.45,1],[3,.27,.85],[4,.14,.75],[6,.10,.60]],
+  reed:[[1,.76,1.16],[2,.42,.81],[3,.30,.60],[4,.17,.45],[5,.095,.27],[6,.04,.16]],
+  phase:[[1,.66,.82],[1.012,.21,.66],[2.018,.29,.59],[3.03,.15,.41],[4.14,.065,.25]],
+  choir:[[1,.52,1.2],[1.006,.29,1.16],[2.002,.19,.85],[2.018,.15,.71],[3.01,.10,.48]],
+  vibra:[[1,.65,1.25],[3.996,.44,.76],[9.84,.22,.36],[15.96,.075,.18]],
+  bass:[[1,.85,.88],[2,.23,.41],[3,.12,.28]],
+  clay:[[1,.81,.66],[1.53,.32,.45],[2.44,.22,.24]],
   felt:[[1,.90,1.10],[2,.33,.70],[3,.17,.49],[4,.12,.33],[5,.07,.25],[6,.045,.19],[8,.018,.11]],
   tine:[[1,.86,1.05],[2.012,.22,.50],[3.93,.13,.30],[6.12,.045,.20],[8.23,.018,.11]],
   metal:[[1,.74,.80],[1.52,.18,.56],[2.02,.23,.45],[2.67,.13,.35],[4.13,.07,.20],[5.46,.025,.11]],
@@ -24,24 +32,95 @@ const patterns={
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const pitch=d=>12*Math.floor(d/5)+[0,2,4,7,9][(d%5+5)%5];
 
-// Rebuild from successful strokes only. Reversing a move reverses its harmony.
+// One stroke opens a short bar. Only the player advances the form.
+// The answering part has its own 16-step rhythm and melodic cell.
+const parts={
+  direccion:{answer:'pluck',bed:'organ',chord:[0,7,12],cell:[0,2,1,-1]},
+  inscripcion:{answer:'reed',bed:'choir',chord:[0,5,10],cell:[0,-1,2,1]},
+  fractura:{answer:'bar',bed:'phase',chord:[0,3,7],cell:[0,3,-2,1]},
+  serie:{answer:'vibra',bed:'organ',chord:[0,7,10],cell:[0,1,3,2]},
+  suspension:{answer:'phase',bed:'choir',chord:[0,7,12],cell:[0,-2,1,0]},
+  deriva:{answer:'vibra',bed:'bow',chord:[0,5,10],cell:[0,2,-1,1]}
+};
+function phrase(stroke,degree){
+  const {space=0,length=2,x,y,bends=0,orientation}=stroke;
+  const unit=clamp(Math.round(2+space*2+length/16),2,5);
+  const seed=17*x+31*y+orientation*11+Math.round(length);
+  const shape=Array.from({length:unit},(_,bar)=>{
+    if(bar===unit-1)return []; // breath at the end of the phrase
+    const step=3+(seed+bar*5)%7;
+    return (bends||stroke.curve||length>6)&&step<=8?[step,step+4+seed%3]:[step];
+  });
+  return {unit,shape,degree,sign:orientation===0||orientation===3?1:-1};
+}
+function arrange(notes,s,motif,index,total){
+  const {family,turn,center,gap=650,space=0,pace=1,keyShift=0,density}=s;
+  const {unit,shape,degree,sign}=motif;
+  const {answer,bed,chord,cell}=parts[family]||parts.direccion;
+  const bar=index%unit,repeat=Math.floor(index/unit);
+  const pulse=family==='serie'||family==='fractura';
+  const step=clamp(gap/16000,.029,.076)*pace;
+  const root=52+keyShift+(voices[family]||voices.direccion).shift+pitch(center);
+  const add=(role,timbre,midi,tick,amp,decay)=>notes.push({
+    role,timbre,midi:clamp(midi,33,86),at:tick*step,amp,decay
+  });
+  // Open the register on entry. In rhythmic sections the bass takes the
+  // place of the chord. Leave the final quarter of the board more exposed.
+  if(turn===total-1)return;
+  if(bar===0 && density>.25){
+    if(pulse) add('bass','bass',root-12,0,.098,.48);
+    else {
+      const inversion=repeat%chord.length;
+      chord.forEach((interval,i)=>{
+        if(i===1 && (space>.56||gap<400))return;
+        add('continuity',bed,root-12+interval+(i<inversion?12:0),i,.040,1.28+space*.4);
+      });
+    }
+  }
+
+  const rhythm=shape[bar];
+  if(!rhythm.length){
+    if(!pulse && (family==='suspension'||family==='deriva') && gap>480)
+      add('breath','air',root,5,.031,.38);
+    return;
+  }
+  const direction=repeat%2?-sign:sign;
+  rhythm.forEach((tick,k)=>{
+    if(k && (gap<450||density<.35))return;
+    const interval=direction*cell[(bar+k+1)%cell.length];
+    add('answer',answer,root+pitch(degree+interval),tick,k?.046:.067,answer==='bar'?.3:.82);
+  });
+  if(pulse && gap<820 && density>.3){
+    const offbeat=family==='serie'?10:7;
+    add('percussion','clay',root-12,offbeat,.067,.21);
+    if(gap>420 && bar%2===0)add('percussion','air',root,14,.026,.103);
+  }
+}
+
 export function compose(strokes,total){
-  let center=0,previous,first;
+  let center=0,previous,first,motif,origin=0;
   return strokes.map((s,i)=>{
     const density=(total-i)/total;
     const degree=Math.round((s.x-2*s.y)*4/Math.max(1,s.size-1))+2+[0,-1,1,2][s.orientation];
-    if(i && (density>.25 || i%3===0)){
+    // State depends only on the played prefix. The second pass inverts the
+    // answer, then the next gesture supplies a new subject.
+    if(!motif||i-origin===2*motif.unit){
+      motif=phrase(s,degree);
+      origin=i;
+    }
+    const index=i-origin;
+    if(i && (index%motif.unit===0 || (s.bends>1 && density>.45 && s.space<.58))){
       const step=Math.sign(degree-previous.degree);
       center=clamp(center+(step||-Math.sign(center)),-2,3);
     }
     const context={...s,turn:i,degree,center,density,previous,first};
     const notes=score(i+1===total?'win':'move',context);
+    arrange(notes,context,motif,index,total);
     previous={degree,midi:notes[0].midi,timbre:notes[0].timbre};
     first??=previous;
     return {gap:s.gap,notes};
   });
 }
-
 export function score(event,{family='direccion',keyShift=0,pace=1,space=0,turn=0,
   orientation=0,bends=0,length=2,curve=false,degree=0,center=0,density=1,
   previous,first,gap=650}={}){
@@ -53,7 +132,8 @@ export function score(event,{family='direccion',keyShift=0,pace=1,space=0,turn=0
   const pattern=patterns[family]||patterns.direccion;
   const sign=orientation===0||orientation===3?1:-1;
   const count=event==='preview'?3:Math.min(pattern.length,1+Math.floor(length/4)+(curve?1:0));
-  const beat=v.beat*pace*(1+space*.45)*clamp(gap/650,.68,1.38);
+  const leap=previous?Math.min(5,Math.abs(degree-previous.degree)):0;
+  const beat=v.beat*(1+.035*leap)*pace*(1+space*.45)*clamp(gap/650,.68,1.38);
   const decay=curve?1.65+v.decay*.35:bends?Math.min(.49,v.decay):v.decay;
   const instrument={direccion:'felt',inscripcion:'bow',fractura:'metal',serie:'tine',suspension:'field',deriva:'felt'};
   const timbre=curve?'tine':bends?'metal':instrument[family]||'felt';
@@ -61,14 +141,9 @@ export function score(event,{family='direccion',keyShift=0,pace=1,space=0,turn=0
   for(let i=0;i<count;i++){
     const rest=(family==='fractura'&&i>=2?1:0)+(i>=2?space:0);
     const accent=(i+turn*3)%8;
-    notes.push({midi:base+sign*pattern[i],at:(i+rest+(accent===2?.18:0))*beat,
-      amp:(accent===0||accent===3?.17:.13)/(1+i*.46),decay,timbre,
+    notes.push({midi:base+sign*pattern[i],at:(i+rest+(i>0&&accent===2?.18:0))*beat,
+      amp:(1+.045*leap)*(accent===0||accent===3?.17:.13)/(1+i*.46),decay,timbre,
       attack:curve?.048:timbre==='bow'?.075:.008});
-  }
-  if(previous&&density>.25){
-    notes.push({midi:previous.midi-12,at:beat*1.5,amp:.064*density,decay:.88,timbre:'field'});
-    if((family==='serie'||family==='fractura')&&gap<800&&turn%4!==3)
-      notes.push({midi:root-12+pitch(center),at:beat*3,amp:.07,decay:.24,timbre:'bar'});
   }
   if(event==='win'){
     const at=Math.max(...notes.map(n=>n.at))+beat;
@@ -77,6 +152,58 @@ export function score(event,{family='direccion',keyShift=0,pace=1,space=0,turn=0
       notes.push({midi,at:at+i*.145,amp:.095,decay:1.5,timbre:i===3?first?.timbre||timbre:'field'});
   }
   return notes;
+}
+// Short mono buffers keep the number of live audio nodes independent of
+// the number of resonances. Excitation is seeded for identical replays.
+export function renderTone(spec,sr=24000){
+  const {timbre:t='felt',midi,decay}=spec;
+  const hz=clamp(440*2**((midi-69)/12),35,2100);
+  const samples=new Float32Array(Math.ceil(sr*decay));
+  const continuous=['bow','choir','phase','organ','reed','field'].includes(t);
+  let seed=(midi*65537+Math.round(decay*1000))|0,noise=0,phase=0,peak=0;
+  const drive=continuous?.65:t==='metal'?.004:t==='pluck'?.012:.008;
+  const strike=Math.ceil(sr*drive);
+  const air=t==='air';
+  const modes=air?[[690/hz,.3,.006],[1970/hz,.7,.003],[3690/hz,1,.002]]:materials[t]||materials.felt;
+  const stiff=({felt:.00029,metal:.00045,bar:.00022})[t]||0;
+  const poles=modes.map(([ratio,weight,length],j)=>{
+    const freq=hz*ratio*Math.sqrt((1+stiff*(j+1)**2)/(1+stiff));
+    const angle=2*Math.PI*freq/sr;
+    const radius=Math.exp(-5/(sr*(air?length:decay*length)));
+    return {freq,weight,a:2*radius*Math.cos(angle),b:radius*radius,
+      scale:Math.sin(angle),z:0,last:0};
+  }).filter(p=>p.freq<sr*.43);
+  for(let i=0;i<samples.length;i++){
+    const x=i/samples.length,time=i/sr;
+    seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+    const white=seed/2147483648;
+    noise=.67*noise+.33*white;
+    let input=0;
+    if(air){
+      const syllable=x*(decay>.2?2:1)%1;
+      input=(white-noise)*Math.sin(Math.PI*Math.min(1,syllable/.8));
+    }else if(continuous){
+      phase=(phase+hz/sr)%1;
+      const slip=Math.max(0,1-phase/.093);
+      input=(slip+(t==='bow'?.19:.034)*noise)*Math.min(1,time/.048,(1-x)*2);
+    }else if(i<strike){
+      input=Math.sin(Math.PI*i/strike)*(.4+.5*noise)+(i===1?1:0);
+    }
+    let value=0;
+    for(const p of poles){
+      const y=p.a*p.z-p.b*p.last+input*p.scale;
+      p.last=p.z;p.z=y;
+      value+=y*p.weight;
+    }
+    if(t==='vibra'||t==='phase')value*=.83+.17*Math.cos(2*Math.PI*5.2*time);
+    if(t==='clay'||t==='bass')
+      value+=6*Math.sin(2*Math.PI*hz*(time+.009*(1-Math.exp(-75*time))))*Math.exp(-5*x);
+    const attack=continuous?(t==='organ'?.026:.067):Math.min(.012,spec.attack||.002);
+    samples[i]=value*Math.min(1,time/attack,(1-x)*9);
+    peak=Math.max(peak,Math.abs(samples[i]));
+  }
+  if(peak>0)for(let i=0;i<samples.length;i++)samples[i]/=peak;
+  return samples;
 }
 export function createSound() {
   let ctx,master,compressor,volume=.9,enabled=true;
@@ -115,19 +242,25 @@ export function createSound() {
     volume=Math.max(0,Math.min(1,Number(value)||0));
     if(ctx&&master)master.gain.setTargetAtTime(enabled?volume:0,ctx.currentTime,.02);
   }
-  function note(spec,start){
-    const time=start+spec.at,hz=440*2**((spec.midi-69)/12);
-    for(const [ratio,weight,length] of materials[spec.timbre]||materials.felt){
-      const osc=ctx.createOscillator(),gain=ctx.createGain(),end=time+Math.max(.04,spec.decay*length);
-      osc.type="sine";osc.frequency.value=hz*ratio;
-      gain.gain.value=.0001;
-      gain.gain.setValueAtTime(.0001,time);
-      gain.gain.exponentialRampToValueAtTime(Math.max(.0002,spec.amp*weight),time+Math.min(spec.attack||.011,(end-time)*.5));
-      gain.gain.exponentialRampToValueAtTime(.0001,end);
-      osc.connect(gain);gain.connect(compressor);osc.start(time);osc.stop(end+.015);
-      const voice={osc,gain};active.add(voice);
-      osc.onended=()=>{active.delete(voice);osc.disconnect();gain.disconnect();};
-    }
+  const cache=new Map();
+  function buffer(spec){
+    const key=[spec.timbre,spec.midi,spec.decay,spec.attack].join('/');
+    if(cache.has(key))return cache.get(key);
+    const samples=renderTone(spec);
+    const data=ctx.createBuffer(1,samples.length,24000);
+    data.getChannelData(0).set(samples);
+    if(cache.size>=48)cache.delete(cache.keys().next().value);
+    cache.set(key,data);
+    return data;
+  }
+  function note(spec,start,data){
+    const osc=ctx.createBufferSource(),gain=ctx.createGain();
+    osc.buffer=data;
+    gain.gain.value=spec.amp;
+    osc.connect(gain);gain.connect(compressor);
+    const voice={osc,gain};active.add(voice);
+    osc.onended=()=>{active.delete(voice);osc.disconnect();gain.disconnect();};
+    osc.start(start+spec.at);
   }
   function play(event,context={}){
     if(!enabled||volume===0)return;
@@ -135,8 +268,10 @@ export function createSound() {
       if(!init())return;
       const ticket=generation;
       const schedule=()=>{if(ticket===generation&&enabled&&ctx.state==='running'){
-        const start=ctx.currentTime+.012;
-        for(const spec of Array.isArray(event)?event:score(event,context))note(spec,start);
+        const notes=Array.isArray(event)?event:score(event,context);
+        const buffers=notes.map(buffer);
+        const start=ctx.currentTime+.008;
+        notes.forEach((spec,i)=>note(spec,start,buffers[i]));
       }};
       if(ctx.state==='running')schedule();
       else ctx.resume().then(schedule).catch(()=>{});
