@@ -111,7 +111,7 @@ for(const width of [308,348,378,418]){
 const fast=Array.from({length:24},(_,i)=>({...gestures[i%4],gap:250,space:.4}));
 const short=compose(fast,24);
 assert.ok(short[12].notes.some(n=>n.role==='return'));
-assert.ok(short.slice(0,-1).every(p=>p.notes.every(n=>n.role==='continuity'?n.decay>=3:n.decay<=.42)));
+assert.ok(short.slice(0,-1).every(p=>p.notes.some(n=>n.role==='continuity'&&n.decay>=3)&&p.notes[0].decay>.42));
 const endings=new Set(families.map(family=>{
   const last=score('win',{family,first:{midi:56}});
   return last.at(-1).midi;
